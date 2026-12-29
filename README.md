@@ -238,7 +238,7 @@ aiYou/
 │       │       ├── i18n/               # провайдер языка, перевод ошибок, размеры файлов
 │       │       ├── components/markdown/
 │       │       └── theme/              # генератор палитр Material You
-│       └── test/                       # JUnit 4 unit-тесты (84)
+│       └── test/                       # JUnit 4 unit-тесты (88)
 ├── gradle/libs.versions.toml
 ├── LICENSE                              # GPL-3.0
 └── README.md
@@ -357,15 +357,16 @@ gh secret set ANDROID_KEY_PASSWORD --repo felovdev/aiYou
 
 ## Тесты
 
-84 unit-теста на JVM (JUnit 4) запускаются в CI перед сборкой APK:
+88 unit-теста на JVM (JUnit 4) запускаются в CI перед сборкой APK:
 
 - `ChatStreamParserTest` — дельты, reasoning, finish_reason, `[DONE]`, ошибки SSE, признак лимита;
 - `EndpointResolverTest` — нормализация Base URL, query, локальные адреса, ошибки;
 - `AiErrorMapperTest` — типы HTTP/сетевых ошибок, детали провайдера, флаг лимита;
 - `ChatRequestContentTest` — строковый content, части вложений, форматы аудио;
 - `ChatRepositoryImplStreamingTest` — реальный обмен через MockWebServer: SSE, URL, заголовки,
-  JSON-тело, reasoning, отсутствие системного промпта и ключа, 401/429, мультимодальные части;
+  JSON-тело, reasoning, отсутствие пустого системного промпта и ключа, 401/429, мультимодальные части;
 - `ConversationTreeTest` — путь активной ветки, версии соседей, последний лист;
+- `ChatRepositoryImplTreeTest` — in-memory DAO: новая ветка, перегенерация, редактирование с копированием вложений, переключение версий, откат неудачной загрузки;
 - `SettingsRepositoryImplTest` — профили, активный профиль, ключи, миграция с 1.0.0, промпт,
   температура, язык, палитра, автопереключение;
 - `ApiProfileFallbackTest` — порядок кандидатов при автопереключении и пропуск не настроенных;

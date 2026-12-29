@@ -261,10 +261,21 @@ class ChatRepositoryImpl(
 
         if (wasActive) {
             val remaining = allBefore.filter { it.id != messageId }
-            val parentId = target?.parentId?.takeIf { id -> remaining.any { it.id == id } }
-            val newLeaf = parentId ?: remaining.lastOrNull()?.let { last ->
-                ConversationTree.latestLeaf(last.id, remaining)
+            val parentId = target?.parentId
+            // Если под тем же родителем остались другие версии ответа
+            // (например, после неудачной перегенерации), возвращаемся в самую
+            // свежую из них. Если нет — остаёмся на сообщении пользователя.
+            val fallbackSiblingLeaf = parentId?.let { id ->
+                remaining.filter { it.parentId == id }
+                    .lastOrNull()
+                    ?.let { sibling -> ConversationTree.latestLeaf(sibling.id, remaining) }
             }
+            val parentInTree = parentId?.takeIf { id -> remaining.any { it.id == id } }
+            val newLeaf = fallbackSiblingLeaf
+                ?: parentInTree
+                ?: remaining.lastOrNull()?.let { last ->
+                    ConversationTree.latestLeaf(last.id, remaining)
+                }
             dao.updateActiveLeaf(chatId, newLeaf, System.currentTimeMillis())
         }
     }
