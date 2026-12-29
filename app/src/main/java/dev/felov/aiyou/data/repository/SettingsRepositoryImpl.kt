@@ -7,6 +7,7 @@ import dev.felov.aiyou.domain.model.AppLanguage
 import dev.felov.aiyou.domain.model.ThemeMode
 import dev.felov.aiyou.domain.model.ThemePalette
 import dev.felov.aiyou.domain.repository.SettingsRepository
+import dev.felov.aiyou.domain.util.EndpointUrl
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -14,6 +15,8 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.security.MessageDigest
+import java.util.UUID
 
 @Serializable
 private data class ApiProfileDto(
@@ -114,8 +117,18 @@ class SettingsRepositoryImpl(
     }
 
     private fun readSettings(): AiSettings {
-        val profiles = decodeProfiles(store.getString(KEY_PROFILES, ""))
-        val storedActiveId = store.getString(KEY_ACTIVE_PROFILE_ID, "")
+        var profiles = decodeProfiles(store.getString(KEY_PROFILES, ""))
+        var storedActiveId = store.getString(KEY_ACTIVE_PROFILE_ID, "")
+        // Мягкая миграция с 1.0.0: одиночную конфигурацию превращаем в первый
+        // API-профиль. На чистой установке старых ключей нет — профилей не будет.
+        if (profiles.isEmpty() && store.getString(KEY_PROFILES, "").isBlank()) {
+            val legacyProfile = readLegacyProfile()
+            if (legacyProfile != null) {
+                profiles = listOf(legacyProfile)
+                storedActiveId = legacyProfile.id
+                persistProfiles(profiles, legacyProfile.id)
+            }
+        }
         val activeId = storedActiveId
             .takeIf { id -> profiles.any { it.id == id } }
             ?: profiles.firstOrNull()?.id
@@ -161,6 +174,34 @@ class SettingsRepositoryImpl(
             }
     }
 
+    private fun readLegacyProfile(): ApiProfile? {
+        val legacyBaseUrl = store.getString(LEGACY_KEY_BASE_URL, "")
+        val legacyModel = store.getString(LEGACY_KEY_MODEL, "")
+        val candidateBaseUrl = legacyBaseUrl.ifBlank { LEGACY_DEFAULT_BASE_URL }
+        val legacyKey = EndpointUrl.originOf(candidateBaseUrl)
+            ?.let { origin -> store.getString(legacyApiKeyKey(origin), "") }
+            .orEmpty()
+        if (legacyBaseUrl.isBlank() && legacyModel.isBlank() && legacyKey.isBlank()) {
+            return null
+        }
+        return ApiProfile(
+            id = UUID.randomUUID().toString(),
+            name = EndpointUrl.hostOf(candidateBaseUrl) ?: "API",
+            baseUrl = candidateBaseUrl.trim(),
+            model = legacyModel.ifBlank { LEGACY_DEFAULT_MODEL }.trim(),
+            apiKey = legacyKey,
+        )
+    }
+
+    private fun legacyApiKeyKey(origin: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(origin.toByteArray(Charsets.UTF_8))
+        val hex = digest.joinToString("") { byte ->
+            (byte.toInt() and 0xFF).toString(16).padStart(2, '0')
+        }
+        return "api_key_$hex"
+    }
+
     private fun persistProfiles(profiles: List<ApiProfile>, activeId: String?) {
         val dtos = profiles.map {
             ApiProfileDto(
@@ -185,5 +226,9 @@ class SettingsRepositoryImpl(
         const val KEY_PALETTE_ID = "palette_id"
         const val KEY_LANGUAGE = "language"
         const val KEY_AUTO_SWITCH_ON_LIMIT = "auto_switch_on_limit"
+        const val LEGACY_KEY_BASE_URL = "base_url"
+        const val LEGACY_KEY_MODEL = "model"
+        const val LEGACY_DEFAULT_BASE_URL = "https://api.deepseek.com/v1"
+        const val LEGACY_DEFAULT_MODEL = "deepseek-chat"
     }
 }

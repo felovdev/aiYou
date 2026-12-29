@@ -11,6 +11,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.security.MessageDigest
 
 class SettingsRepositoryImplTest {
     private val store = FakeSettingsStore()
@@ -165,6 +166,32 @@ class SettingsRepositoryImplTest {
 
         val restored = SettingsRepositoryImpl(store).settings.value
         assertEquals(listOf("secret-1", "secret-2"), restored.profiles.map { it.apiKey })
+    }
+
+    @Test
+    fun `legacy single-provider settings migrate into the first API profile`() {
+        val origin = "https://api.deepseek.com:443"
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(origin.toByteArray(Charsets.UTF_8))
+            .joinToString("") { byte -> (byte.toInt() and 0xFF).toString(16).padStart(2, '0') }
+
+        val legacyStore = FakeSettingsStore()
+        legacyStore.putString("base_url", "https://api.deepseek.com/v1")
+        legacyStore.putString("model", "deepseek-chat")
+        legacyStore.putString("api_key_$digest", "old-secret")
+
+        val migrated = SettingsRepositoryImpl(legacyStore).settings.value
+        assertEquals(1, migrated.profiles.size)
+        val profile = migrated.profiles.single()
+        assertEquals("api.deepseek.com", profile.name)
+        assertEquals("https://api.deepseek.com/v1", profile.baseUrl)
+        assertEquals("deepseek-chat", profile.model)
+        assertEquals("old-secret", profile.apiKey)
+        assertEquals(profile.id, migrated.activeProfileId)
+
+        val restored = SettingsRepositoryImpl(legacyStore).settings.value
+        assertEquals(profile.id, restored.profiles.single().id)
+        assertEquals("old-secret", restored.profiles.single().apiKey)
     }
 
     private fun profile(
