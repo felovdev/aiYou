@@ -40,7 +40,7 @@ class SettingsRepositoryImplTest {
         repository.saveProfile(first)
         assertEquals(listOf("a"), repository.settings.value.profiles.map { it.id })
         assertEquals("a", repository.settings.value.activeProfileId)
-        assertEquals("a", repository.settings.value.activeProfile?.name)
+        assertEquals("Profile a", repository.settings.value.activeProfile?.name)
 
         repository.saveProfile(second)
         assertEquals(listOf("a", "b"), repository.settings.value.profiles.map { it.id })
