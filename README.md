@@ -289,7 +289,11 @@ Unit-тесты на JVM (JUnit 4) запускаются в CI перед сб�
 - `AiErrorMapperTest` — понятные сообщения для 400/401/404/429/5xx и сетевых сбоев;
 - `ChatTitleGeneratorTest` — очистка Markdown, границы слов, пустые и слишком длинные сообщения;
 - `EndpointUrlTest` и `ProviderPresetTest` — origin для vault ключей, локальные хосты, пресеты;
-- `MarkdownParserTest` — заголовки, абзацы, списки, таблицы, цитаты, незакрытые блоки кода.
+- `MarkdownParserTest` — заголовки, абзацы, списки, таблицы, цитаты, незакрытые блоки кода;
+- `ChatRepositoryImplStreamingTest` — реальный HTTP-обмен через MockWebServer: `@Streaming`/SSE,
+  URL `/chat/completions`, заголовки, JSON-тело, reasoning, отсутствие ключа и HTTP-ошибки;
+- `SettingsRepositoryImplTest` — изоляция ключей по origin, возврат ключа при смене провайдера,
+  пресет «Свой сервер», ограничение температуры и сохранение настроек.
 
 ## Ограничения
 

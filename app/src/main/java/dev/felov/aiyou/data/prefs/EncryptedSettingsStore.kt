@@ -13,7 +13,7 @@ import java.security.MessageDigest
  * AES-256-SIV для имён). Каждый API-ключ дополнительно привязан
  * к origin Base URL и хранится под SHA-256-хешем этого origin.
  */
-class EncryptedSettingsStore(context: Context) {
+class EncryptedSettingsStore(context: Context) : SettingsStore {
     private val appContext = context.applicationContext
 
     private val prefs: SharedPreferences by lazy {
@@ -30,31 +30,31 @@ class EncryptedSettingsStore(context: Context) {
         )
     }
 
-    fun getString(key: String, defaultValue: String): String =
+    override fun getString(key: String, defaultValue: String): String =
         prefs.getString(key, defaultValue) ?: defaultValue
 
-    fun getFloat(key: String, defaultValue: Float): Float =
+    override fun getFloat(key: String, defaultValue: Float): Float =
         prefs.getFloat(key, defaultValue)
 
-    fun getBoolean(key: String, defaultValue: Boolean): Boolean =
+    override fun getBoolean(key: String, defaultValue: Boolean): Boolean =
         prefs.getBoolean(key, defaultValue)
 
-    fun putString(key: String, value: String) {
+    override fun putString(key: String, value: String) {
         prefs.edit().putString(key, value).apply()
     }
 
-    fun putFloat(key: String, value: Float) {
+    override fun putFloat(key: String, value: Float) {
         prefs.edit().putFloat(key, value).apply()
     }
 
-    fun putBoolean(key: String, value: Boolean) {
+    override fun putBoolean(key: String, value: Boolean) {
         prefs.edit().putBoolean(key, value).apply()
     }
 
-    fun getApiKey(origin: String): String =
+    override fun getApiKey(origin: String): String =
         prefs.getString(vaultKey(origin), "") ?: ""
 
-    fun putApiKey(origin: String, apiKey: String) {
+    override fun putApiKey(origin: String, apiKey: String) {
         val key = vaultKey(origin)
         val editor = prefs.edit()
         if (apiKey.isBlank()) editor.remove(key) else editor.putString(key, apiKey)
@@ -75,4 +75,3 @@ class EncryptedSettingsStore(context: Context) {
         const val API_KEY_PREFIX = "api_key_"
     }
 }
-

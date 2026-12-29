@@ -1,6 +1,6 @@
 package dev.felov.aiyou.data.repository
 
-import dev.felov.aiyou.data.prefs.EncryptedSettingsStore
+import dev.felov.aiyou.data.prefs.SettingsStore
 import dev.felov.aiyou.domain.model.AiSettings
 import dev.felov.aiyou.domain.model.ProviderPreset
 import dev.felov.aiyou.domain.model.ThemeMode
@@ -11,7 +11,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 class SettingsRepositoryImpl(
-    private val store: EncryptedSettingsStore,
+    private val store: SettingsStore,
 ) : SettingsRepository {
     private val _settings = MutableStateFlow(readSettings())
     override val settings: StateFlow<AiSettings> = _settings.asStateFlow()
@@ -106,4 +106,3 @@ class SettingsRepositoryImpl(
         const val KEY_DYNAMIC_COLOR = "dynamic_color"
     }
 }
-
