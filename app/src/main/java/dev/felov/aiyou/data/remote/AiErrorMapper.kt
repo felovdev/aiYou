@@ -46,7 +46,12 @@ object AiErrorMapper {
     fun extractServerMessage(body: String?): String? {
         if (body.isNullOrBlank()) return null
         val root = runCatching { AiJson.instance.parseToJsonElement(body) }.getOrNull()
-            ?: return body.replace(Regex("\\s+"), " ").trim().take(240).ifBlank { null }
+            ?: return body
+                .replace(HTML_TAG, " ")
+                .replace(WHITESPACE, " ")
+                .trim()
+                .take(240)
+                .ifBlank { null }
         val json = root as? JsonObject ?: return null
         val error = json["error"]
         val message = when (error) {
@@ -55,9 +60,12 @@ object AiErrorMapper {
             is JsonArray -> error.firstOrNull()?.let { (it as? JsonObject)?.text("message") }
             else -> null
         } ?: json.text("message") ?: json.text("detail")
-        return message?.replace(Regex("\\s+"), " ")?.trim()?.take(300)?.ifBlank { null }
+        return message?.replace(WHITESPACE, " ")?.trim()?.take(300)?.ifBlank { null }
     }
 
     private fun JsonObject.text(key: String): String? =
         (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
+
+    private val HTML_TAG = Regex("<[^>]+>")
+    private val WHITESPACE = Regex("\\s+")
 }

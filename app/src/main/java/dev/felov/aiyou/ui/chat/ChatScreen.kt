@@ -96,6 +96,14 @@ fun ChatScreen(
         }
     }
 
+    // Ждём закрытия Drawer, чтобы при возврате из настроек меню не открылось снова.
+    val openSettings: () -> Unit = {
+        scope.launch {
+            drawerState.close()
+            onOpenSettings()
+        }
+    }
+
     LaunchedEffect(uiState.errorMessage) {
         val message = uiState.errorMessage
         if (message != null) {
@@ -128,10 +136,7 @@ fun ChatScreen(
                     scope.launch { drawerState.close() }
                 },
                 onDeleteRequest = { chat -> pendingDelete = chat },
-                onOpenSettings = {
-                    scope.launch { drawerState.close() }
-                    onOpenSettings()
-                },
+                onOpenSettings = openSettings,
                 onCloseDrawer = { scope.launch { drawerState.close() } },
             )
         },
@@ -193,7 +198,7 @@ fun ChatScreen(
                                 contentDescription = "Новый чат",
                             )
                         }
-                        IconButton(onClick = onOpenSettings) {
+                        IconButton(onClick = openSettings) {
                             Icon(
                                 imageVector = Icons.Rounded.Settings,
                                 contentDescription = "Настройки",
@@ -244,7 +249,7 @@ fun ChatScreen(
                     uiState.messages.isEmpty() && !uiState.isStreaming -> {
                         EmptyChatState(
                             needsApiKey = needsApiKey,
-                            onOpenSettings = onOpenSettings,
+                            onOpenSettings = openSettings,
                             onSuggestionClick = { prompt ->
                                 viewModel.onInputChange(prompt)
                                 focusRequester.requestFocus()
@@ -383,4 +388,3 @@ private fun ChatMessageList(
         }
     }
 }
-
