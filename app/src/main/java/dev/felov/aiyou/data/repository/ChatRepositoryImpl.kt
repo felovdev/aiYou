@@ -470,4 +470,3 @@ class ChatRepositoryImpl(
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }
-*** End Patch

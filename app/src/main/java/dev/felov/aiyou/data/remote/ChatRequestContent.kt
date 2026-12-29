@@ -10,9 +10,9 @@ import kotlinx.serialization.json.put
 
 /**
  * Строит content сообщения в формате OpenAI Chat Completions:
- *  - image/* → image_url с data URL;
- *  - audio/* → input_audio { data, format } (формат определяется по файлу/MIME);
- *  - video/* → video_url с data URL (расширение, поддерживаемое рядом провайдеров);
+ *  - изображения (image/…) → image_url с data URL;
+ *  - аудио (audio/…) → input_audio { data, format } (формат определяется по файлу/MIME);
+ *  - видео (video/…) → video_url с data URL (расширение, поддерживаемое рядом провайдеров);
  *  - остальные файлы (PDF, документы и т.д.) → file { filename, file_data }.
  *
  * Без вложений content остаётся обычной строкой, чтобы не ломать
