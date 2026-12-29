@@ -1,0 +1,27 @@
+package dev.felov.aiyou.data.local
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+
+@Database(
+    entities = [ChatEntity::class, MessageEntity::class],
+    version = 1,
+    exportSchema = false,
+)
+abstract class AppDatabase : RoomDatabase() {
+    abstract fun chatDao(): ChatDao
+
+    companion object {
+        private const val DATABASE_NAME = "aiyou.db"
+
+        fun create(context: Context): AppDatabase =
+            Room.databaseBuilder(
+                context.applicationContext,
+                AppDatabase::class.java,
+                DATABASE_NAME,
+            ).build()
+    }
+}
+
