@@ -74,11 +74,43 @@ fun ChatDrawer(
             .widthIn(max = 340.dp),
         drawerShape = RoundedCornerShape(topEnd = 28.dp, bottomEnd = 28.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 14.dp),
-        ) {
+        ChatDrawerContent(
+            chats = chats,
+            activeChatId = activeChatId,
+            searchQuery = searchQuery,
+            onSearchQueryChange = onSearchQueryChange,
+            onNewChat = onNewChat,
+            onSelectChat = onSelectChat,
+            onDeleteRequest = onDeleteRequest,
+            onOpenSettings = onOpenSettings,
+            onCloseDrawer = onCloseDrawer,
+        )
+    }
+}
+
+/**
+ * Содержимое списка чатов без обёртки Drawer: используется и в модальном
+ * Drawer на телефонах, и в постоянной боковой панели на планшетах.
+ */
+@Composable
+fun ChatDrawerContent(
+    chats: List<Chat>,
+    activeChatId: String?,
+    searchQuery: String,
+    onSearchQueryChange: (String) -> Unit,
+    onNewChat: () -> Unit,
+    onSelectChat: (String) -> Unit,
+    onDeleteRequest: (Chat) -> Unit,
+    onOpenSettings: () -> Unit,
+    onCloseDrawer: () -> Unit,
+    modifier: Modifier = Modifier,
+    showCloseButton: Boolean = true,
+) {
+    Column(
+        modifier = modifier
+            .fillMaxSize()
+            .padding(horizontal = 14.dp),
+    ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -112,11 +144,13 @@ fun ChatDrawer(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = onCloseDrawer) {
-                    Icon(
-                        imageVector = Icons.Rounded.Close,
-                        contentDescription = "Закрыть меню",
-                    )
+                if (showCloseButton) {
+                    IconButton(onClick = onCloseDrawer) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = "Закрыть меню",
+                        )
+                    }
                 }
             }
 
@@ -257,7 +291,6 @@ fun ChatDrawer(
                 }
             }
         }
-    }
 }
 
 @Composable
@@ -405,4 +438,3 @@ private fun groupChatsByDate(
     }
     return grouped.map { (title, items) -> ChatGroup(title = title, chats = items) }
 }
-

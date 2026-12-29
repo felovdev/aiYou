@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -37,10 +39,12 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.rememberDrawerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -65,10 +69,16 @@ import dev.felov.aiyou.R
 import dev.felov.aiyou.domain.model.Chat
 import dev.felov.aiyou.domain.model.ChatMessage
 import dev.felov.aiyou.domain.model.MessageRole
+import dev.felov.aiyou.ui.adaptive.ChatContentMaxWidth
+import dev.felov.aiyou.ui.adaptive.rememberAdaptiveChatLayout
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+/**
+ * Экран чата. На телефонах список диалогов открывается в ModalNavigationDrawer,
+ * на планшетах и в широких окнах он всегда виден как отдельная левая панель,
+ * а область диалога занимает оставшееся место.
+ */
 @Composable
 fun ChatScreen(
     viewModel: ChatViewModel,
@@ -78,6 +88,7 @@ fun ChatScreen(
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+    val adaptiveLayout = rememberAdaptiveChatLayout()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -96,11 +107,16 @@ fun ChatScreen(
         }
     }
 
-    // Ждём закрытия Drawer, чтобы при возврате из настроек меню не открылось снова.
+    // На телефоне ждём закрытия Drawer, чтобы при возврате из настроек
+    // меню не открылось снова. На планшете Drawer не используется.
     val openSettings: () -> Unit = {
-        scope.launch {
-            drawerState.close()
+        if (adaptiveLayout.useTwoPane) {
             onOpenSettings()
+        } else {
+            scope.launch {
+                drawerState.close()
+                onOpenSettings()
+            }
         }
     }
 
@@ -117,121 +133,252 @@ fun ChatScreen(
         }
     }
 
-    ModalNavigationDrawer(
-        drawerState = drawerState,
-        gesturesEnabled = true,
-        modifier = modifier.fillMaxSize(),
-        drawerContent = {
-            ChatDrawer(
-                chats = uiState.filteredChats,
-                activeChatId = uiState.activeChatId,
-                searchQuery = uiState.searchQuery,
-                onSearchQueryChange = viewModel::onSearchQueryChange,
-                onNewChat = {
-                    scope.launch { drawerState.close() }
-                    viewModel.newChat()
-                },
-                onSelectChat = { chatId ->
-                    viewModel.selectChat(chatId)
-                    scope.launch { drawerState.close() }
-                },
-                onDeleteRequest = { chat -> pendingDelete = chat },
-                onOpenSettings = openSettings,
-                onCloseDrawer = { scope.launch { drawerState.close() } },
+    val selectChat: (String) -> Unit = { chatId ->
+        viewModel.selectChat(chatId)
+        if (!adaptiveLayout.useTwoPane) {
+            scope.launch { drawerState.close() }
+        }
+    }
+    val startNewChat: () -> Unit = {
+        if (!adaptiveLayout.useTwoPane) {
+            scope.launch { drawerState.close() }
+        }
+        viewModel.newChat()
+    }
+    val requestDelete: (Chat) -> Unit = { chat -> pendingDelete = chat }
+    val handleCopy: (String) -> Unit = { text -> copyText(text) }
+    val suggestionClick: (String) -> Unit = { prompt ->
+        viewModel.onInputChange(prompt)
+        focusRequester.requestFocus()
+    }
+
+    if (adaptiveLayout.useTwoPane) {
+        Row(modifier = modifier.fillMaxSize()) {
+            Surface(
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                modifier = Modifier
+                    .width(adaptiveLayout.paneWidth)
+                    .fillMaxHeight(),
+            ) {
+                ChatDrawerContent(
+                    chats = uiState.filteredChats,
+                    activeChatId = uiState.activeChatId,
+                    searchQuery = uiState.searchQuery,
+                    onSearchQueryChange = viewModel::onSearchQueryChange,
+                    onNewChat = startNewChat,
+                    onSelectChat = selectChat,
+                    onDeleteRequest = requestDelete,
+                    onOpenSettings = openSettings,
+                    onCloseDrawer = {},
+                    showCloseButton = false,
+                    modifier = Modifier.windowInsetsPadding(
+                        WindowInsets.safeDrawing.only(
+                            WindowInsetsSides.Vertical + WindowInsetsSides.Start,
+                        ),
+                    ),
+                )
+            }
+            VerticalDivider(
+                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
             )
-        },
-    ) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize(),
-            containerColor = MaterialTheme.colorScheme.surface,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = {
-                TopAppBar(
-                    title = {
-                        if (uiState.activeChatId == null && !uiState.isLoadingMessages) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_sparkle),
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier.size(22.dp),
-                                )
-                                Spacer(Modifier.width(6.dp))
+            ChatPane(
+                uiState = uiState,
+                modelName = modelName,
+                needsApiKey = needsApiKey,
+                snackbarHostState = snackbarHostState,
+                focusRequester = focusRequester,
+                showMenuButton = false,
+                onOpenDrawer = {},
+                onOpenSettings = openSettings,
+                onNewChat = startNewChat,
+                onInputChange = viewModel::onInputChange,
+                onSend = viewModel::sendMessage,
+                onStop = viewModel::stopGeneration,
+                onRegenerate = viewModel::regenerate,
+                onCopy = handleCopy,
+                onSuggestionClick = suggestionClick,
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight(),
+            )
+        }
+    } else {
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = true,
+            modifier = modifier.fillMaxSize(),
+            drawerContent = {
+                ChatDrawer(
+                    chats = uiState.filteredChats,
+                    activeChatId = uiState.activeChatId,
+                    searchQuery = uiState.searchQuery,
+                    onSearchQueryChange = viewModel::onSearchQueryChange,
+                    onNewChat = startNewChat,
+                    onSelectChat = selectChat,
+                    onDeleteRequest = requestDelete,
+                    onOpenSettings = openSettings,
+                    onCloseDrawer = { scope.launch { drawerState.close() } },
+                )
+            },
+        ) {
+            ChatPane(
+                uiState = uiState,
+                modelName = modelName,
+                needsApiKey = needsApiKey,
+                snackbarHostState = snackbarHostState,
+                focusRequester = focusRequester,
+                showMenuButton = true,
+                onOpenDrawer = { scope.launch { drawerState.open() } },
+                onOpenSettings = openSettings,
+                onNewChat = startNewChat,
+                onInputChange = viewModel::onInputChange,
+                onSend = viewModel::sendMessage,
+                onStop = viewModel::stopGeneration,
+                onRegenerate = viewModel::regenerate,
+                onCopy = handleCopy,
+                onSuggestionClick = suggestionClick,
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+
+    pendingDelete?.let { chat ->
+        DeleteChatDialog(
+            chat = chat,
+            onConfirm = {
+                viewModel.deleteChat(chat.id)
+                pendingDelete = null
+            },
+            onDismiss = { pendingDelete = null },
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun ChatPane(
+    uiState: ChatUiState,
+    modelName: String,
+    needsApiKey: Boolean,
+    snackbarHostState: SnackbarHostState,
+    focusRequester: FocusRequester,
+    showMenuButton: Boolean,
+    onOpenDrawer: () -> Unit,
+    onOpenSettings: () -> Unit,
+    onNewChat: () -> Unit,
+    onInputChange: (String) -> Unit,
+    onSend: () -> Unit,
+    onStop: () -> Unit,
+    onRegenerate: (String) -> Unit,
+    onCopy: (String) -> Unit,
+    onSuggestionClick: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Scaffold(
+        modifier = modifier.fillMaxSize(),
+        containerColor = MaterialTheme.colorScheme.surface,
+        contentWindowInsets = WindowInsets(0, 0, 0, 0),
+        topBar = {
+            TopAppBar(
+                title = {
+                    if (uiState.activeChatId == null && !uiState.isLoadingMessages) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                painter = painterResource(R.drawable.ic_sparkle),
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(22.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                text = "aiYou",
+                                style = MaterialTheme.typography.titleLarge,
+                                fontWeight = FontWeight.Bold,
+                            )
+                        }
+                    } else {
+                        Column {
+                            Text(
+                                text = uiState.activeTitle,
+                                style = MaterialTheme.typography.titleLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            if (modelName.isNotBlank()) {
                                 Text(
-                                    text = "aiYou",
-                                    style = MaterialTheme.typography.titleLarge,
-                                    fontWeight = FontWeight.Bold,
-                                )
-                            }
-                        } else {
-                            Column {
-                                Text(
-                                    text = uiState.activeTitle,
-                                    style = MaterialTheme.typography.titleLarge,
+                                    text = modelName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                 )
-                                if (modelName.isNotBlank()) {
-                                    Text(
-                                        text = modelName,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                }
                             }
                         }
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = { scope.launch { drawerState.open() } }) {
+                    }
+                },
+                navigationIcon = {
+                    if (showMenuButton) {
+                        IconButton(onClick = onOpenDrawer) {
                             Icon(
                                 imageVector = Icons.Rounded.Menu,
                                 contentDescription = "Открыть меню чатов",
                             )
                         }
-                    },
-                    actions = {
-                        IconButton(onClick = { viewModel.newChat() }) {
-                            Icon(
-                                imageVector = Icons.Rounded.Add,
-                                contentDescription = "Новый чат",
-                            )
-                        }
-                        IconButton(onClick = openSettings) {
-                            Icon(
-                                imageVector = Icons.Rounded.Settings,
-                                contentDescription = "Настройки",
-                            )
-                        }
-                    },
-                    colors = TopAppBarDefaults.topAppBarColors(
-                        containerColor = MaterialTheme.colorScheme.surface,
-                        scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
-                    ),
-                )
-            },
-            bottomBar = {
-                ChatInputBar(
-                    value = uiState.input,
-                    onValueChange = viewModel::onInputChange,
-                    isStreaming = uiState.isStreaming,
-                    onSend = viewModel::sendMessage,
-                    onStop = viewModel::stopGeneration,
-                    focusRequester = focusRequester,
-                )
-            },
-            snackbarHost = {
+                    }
+                },
+                actions = {
+                    IconButton(onClick = onNewChat) {
+                        Icon(
+                            imageVector = Icons.Rounded.Add,
+                            contentDescription = "Новый чат",
+                        )
+                    }
+                    IconButton(onClick = onOpenSettings) {
+                        Icon(
+                            imageVector = Icons.Rounded.Settings,
+                            contentDescription = "Настройки",
+                        )
+                    }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(
+                    containerColor = MaterialTheme.colorScheme.surface,
+                    scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainer,
+                ),
+            )
+        },
+        bottomBar = {
+            ChatInputBar(
+                value = uiState.input,
+                onValueChange = onInputChange,
+                isStreaming = uiState.isStreaming,
+                onSend = onSend,
+                onStop = onStop,
+                focusRequester = focusRequester,
+            )
+        },
+        snackbarHost = {
+            Box(
+                modifier = Modifier.fillMaxWidth(),
+                contentAlignment = Alignment.Center,
+            ) {
                 SnackbarHost(hostState = snackbarHostState)
-            },
-        ) { innerPadding ->
+            }
+        },
+    ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(innerPadding)
+                .windowInsetsPadding(
+                    WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
+                ),
+            contentAlignment = Alignment.TopCenter,
+        ) {
             Box(
                 modifier = Modifier
-                    .fillMaxSize()
-                    .padding(innerPadding)
-                    .windowInsetsPadding(
-                        WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
-                    ),
+                    .widthIn(max = ChatContentMaxWidth)
+                    .fillMaxWidth()
+                    .fillMaxHeight(),
             ) {
                 when {
                     uiState.isLoadingMessages -> {
@@ -249,11 +396,8 @@ fun ChatScreen(
                     uiState.messages.isEmpty() && !uiState.isStreaming -> {
                         EmptyChatState(
                             needsApiKey = needsApiKey,
-                            onOpenSettings = openSettings,
-                            onSuggestionClick = { prompt ->
-                                viewModel.onInputChange(prompt)
-                                focusRequester.requestFocus()
-                            },
+                            onOpenSettings = onOpenSettings,
+                            onSuggestionClick = onSuggestionClick,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -263,9 +407,9 @@ fun ChatScreen(
                             messages = uiState.messages,
                             activeChatId = uiState.activeChatId,
                             isAnyStreaming = uiState.isStreaming,
-                            onCopy = { text -> copyText(text) },
-                            onRegenerate = viewModel::regenerate,
-                            onStop = viewModel::stopGeneration,
+                            onCopy = onCopy,
+                            onRegenerate = onRegenerate,
+                            onStop = onStop,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -273,49 +417,51 @@ fun ChatScreen(
             }
         }
     }
+}
 
-    pendingDelete?.let { chat ->
-        AlertDialog(
-            onDismissRequest = { pendingDelete = null },
-            icon = {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = null,
-                )
-            },
-            title = {
-                Text(
-                    text = "Удалить чат?",
-                    style = MaterialTheme.typography.titleLarge,
-                )
-            },
-            text = {
-                Text(
-                    text = "Чат «${chat.title}» и все его сообщения будут удалены " +
-                        "без возможности восстановления.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteChat(chat.id)
-                        pendingDelete = null
-                    },
-                    colors = ButtonDefaults.textButtonColors(
-                        contentColor = MaterialTheme.colorScheme.error,
-                    ),
-                ) {
-                    Text("Удалить")
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) {
-                    Text("Отмена")
-                }
-            },
-        )
-    }
+@Composable
+private fun DeleteChatDialog(
+    chat: Chat,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Rounded.DeleteOutline,
+                contentDescription = null,
+            )
+        },
+        title = {
+            Text(
+                text = "Удалить чат?",
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            Text(
+                text = "Чат «${chat.title}» и все его сообщения будут удалены " +
+                    "без возможности восстановления.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                colors = ButtonDefaults.textButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error,
+                ),
+            ) {
+                Text("Удалить")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Отмена")
+            }
+        },
+    )
 }
 
 @Composable
@@ -388,3 +534,4 @@ private fun ChatMessageList(
         }
     }
 }
+

@@ -71,6 +71,14 @@ android {
             excludes += "/META-INF/{AL2.0,LGPL2.1}"
         }
     }
+
+    // Один универсальный APK без ABI-сплитов: конфигурация должна работать
+    // на arm64-v8a, armeabi-v7a, x86 и x86_64 (включая эмуляторы и старые устройства).
+    splits {
+        abi {
+            isEnable = false
+        }
+    }
 }
 
 dependencies {

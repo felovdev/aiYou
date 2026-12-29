@@ -22,3 +22,5 @@ keystore.properties
 *.log
 .kotlin/
 
+
+/dist/

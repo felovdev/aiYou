@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -37,6 +38,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import dev.felov.aiyou.ui.adaptive.ChatContentMaxWidth
 
 @Composable
 fun ChatInputBar(
@@ -52,15 +54,21 @@ fun ChatInputBar(
         color = MaterialTheme.colorScheme.surface,
         modifier = modifier.fillMaxWidth(),
     ) {
-        Column(
+        Box(
             modifier = Modifier
                 .fillMaxWidth()
                 // Объединение insets не даёт сложить высоту навигационной панели
                 // и клавиатуры: при открытом IME отступ считается один раз.
-                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime))
-                .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
+                .windowInsetsPadding(WindowInsets.navigationBars.union(WindowInsets.ime)),
+            contentAlignment = Alignment.Center,
         ) {
-            Surface(
+            Column(
+                modifier = Modifier
+                    .widthIn(max = ChatContentMaxWidth)
+                    .fillMaxWidth()
+                    .padding(start = 12.dp, end = 12.dp, top = 6.dp, bottom = 8.dp),
+            ) {
+                Surface(
                 shape = RoundedCornerShape(28.dp),
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
                 tonalElevation = 2.dp,
@@ -136,6 +144,7 @@ fun ChatInputBar(
                         )
                     }
                 }
+            }
             }
         }
     }
