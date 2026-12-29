@@ -37,7 +37,10 @@ fun AiYouApp(
             )
             ChatScreen(
                 viewModel = viewModel,
-                modelName = settings.model.trim(),
+                settings = settings,
+                onSelectProfile = { profileId ->
+                    container.settingsRepository.setActiveProfile(profileId)
+                },
                 onOpenSettings = {
                     navController.navigate(ROUTE_SETTINGS) {
                         launchSingleTop = true

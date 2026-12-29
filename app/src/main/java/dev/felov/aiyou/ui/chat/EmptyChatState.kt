@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.felov.aiyou.R
@@ -61,14 +62,14 @@ fun EmptyChatState(
             }
             Spacer(Modifier.height(18.dp))
             Text(
-                text = "Чем помочь сегодня?",
+                text = stringResource(R.string.greeting_title),
                 style = MaterialTheme.typography.headlineMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 textAlign = TextAlign.Center,
             )
             Spacer(Modifier.height(8.dp))
             Text(
-                text = "Спросите что угодно — aiYou ответит, объяснит и поможет с задачей.",
+                text = stringResource(R.string.greeting_subtitle),
                 style = MaterialTheme.typography.bodyLarge,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
@@ -77,4 +78,3 @@ fun EmptyChatState(
         }
     }
 }
-

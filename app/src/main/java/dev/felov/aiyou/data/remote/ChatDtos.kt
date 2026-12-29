@@ -1,11 +1,12 @@
 package dev.felov.aiyou.data.remote
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 @Serializable
 data class ChatMessageDto(
     val role: String,
-    val content: String,
+    val content: JsonElement,
 )
 
 @Serializable
@@ -15,4 +16,3 @@ data class ChatCompletionRequest(
     val stream: Boolean = true,
     val temperature: Float,
 )
-

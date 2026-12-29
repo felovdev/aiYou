@@ -1,3 +1,5 @@
+@file:OptIn(ExperimentalLayoutApi::class)
+
 package dev.felov.aiyou.ui.chat
 
 import androidx.compose.animation.core.LinearEasing
@@ -12,6 +14,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -26,13 +30,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ChevronLeft
+import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -41,20 +49,24 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.felov.aiyou.R
+import dev.felov.aiyou.domain.model.ChatAttachment
 import dev.felov.aiyou.domain.model.ChatMessage
 import dev.felov.aiyou.domain.model.MessageRole
 import dev.felov.aiyou.ui.components.markdown.MarkdownText
+import dev.felov.aiyou.ui.i18n.formatFileSize
 
 @Composable
 fun ChatMessageItem(
@@ -64,11 +76,16 @@ fun ChatMessageItem(
     onCopy: () -> Unit,
     onRegenerate: () -> Unit,
     onStop: () -> Unit,
+    onEdit: () -> Unit,
+    onSwitchVersion: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     when (message.role) {
         MessageRole.USER -> UserMessage(
             message = message,
+            isAnyStreaming = isAnyStreaming,
+            onEdit = onEdit,
+            onSwitchVersion = onSwitchVersion,
             modifier = modifier,
         )
 
@@ -79,6 +96,7 @@ fun ChatMessageItem(
             onCopy = onCopy,
             onRegenerate = onRegenerate,
             onStop = onStop,
+            onSwitchVersion = onSwitchVersion,
             modifier = modifier,
         )
     }
@@ -87,11 +105,16 @@ fun ChatMessageItem(
 @Composable
 private fun UserMessage(
     message: ChatMessage,
+    isAnyStreaming: Boolean,
+    onEdit: () -> Unit,
+    onSwitchVersion: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
+    val colors = MaterialTheme.colorScheme
+    val showActions = message.versionCount > 1 || !isAnyStreaming
+    Column(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.End,
+        horizontalAlignment = Alignment.End,
     ) {
         Surface(
             shape = RoundedCornerShape(
@@ -100,16 +123,104 @@ private fun UserMessage(
                 bottomEnd = 22.dp,
                 bottomStart = 22.dp,
             ),
-            color = MaterialTheme.colorScheme.primaryContainer,
+            color = colors.primaryContainer,
             modifier = Modifier.widthIn(max = 300.dp),
         ) {
-            SelectionContainer {
-                Text(
-                    text = message.content,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 11.dp),
-                )
+            Column(
+                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                if (message.attachments.isNotEmpty()) {
+                    MessageAttachments(attachments = message.attachments)
+                }
+                if (message.content.isNotBlank()) {
+                    SelectionContainer {
+                        Text(
+                            text = message.content,
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = colors.onPrimaryContainer,
+                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                        )
+                    }
+                }
+            }
+        }
+
+        if (showActions) {
+            FlowRow(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp),
+                horizontalArrangement = Arrangement.End,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                if (message.versionCount > 1) {
+                    VersionSwitcher(
+                        message = message,
+                        enabled = !isAnyStreaming,
+                        onSwitchVersion = onSwitchVersion,
+                    )
+                }
+                if (!isAnyStreaming) {
+                    IconButton(onClick = onEdit) {
+                        Icon(
+                            imageVector = Icons.Rounded.Edit,
+                            contentDescription = stringResource(R.string.edit_message),
+                            tint = colors.onSurfaceVariant,
+                            modifier = Modifier.size(19.dp),
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MessageAttachments(
+    attachments: List<ChatAttachment>,
+) {
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        attachments.forEach { attachment ->
+            Surface(
+                shape = RoundedCornerShape(12.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest.copy(alpha = 0.85f),
+                border = BorderStroke(
+                    1.dp,
+                    MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f),
+                ),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .widthIn(max = 250.dp)
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = attachmentIcon(attachment.kind),
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(17.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Column(modifier = Modifier.widthIn(max = 200.dp)) {
+                        Text(
+                            text = attachment.fileName,
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            text = formatFileSize(attachment.sizeBytes),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
         }
     }
@@ -123,13 +234,17 @@ private fun AssistantMessage(
     onCopy: () -> Unit,
     onRegenerate: () -> Unit,
     onStop: () -> Unit,
+    onSwitchVersion: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
     val isActivelyStreaming = isAnyStreaming && message.isStreaming
     val showStop = isLastAssistant && isActivelyStreaming
     val canRegenerate = isLastAssistant && !isAnyStreaming
-    val showActions = message.content.isNotBlank() || showStop || canRegenerate
+    val showActions = message.content.isNotBlank() ||
+        message.versionCount > 1 ||
+        showStop ||
+        canRegenerate
 
     Row(
         modifier = modifier.fillMaxWidth(),
@@ -185,7 +300,7 @@ private fun AssistantMessage(
                         TypingIndicator()
                     } else if (!message.isComplete) {
                         Text(
-                            text = "Ответ не был завершён. Нажмите «Заново», чтобы повторить.",
+                            text = stringResource(R.string.response_incomplete),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.onSurfaceVariant,
                         )
@@ -194,36 +309,82 @@ private fun AssistantMessage(
             }
 
             if (showActions) {
-                Row(
+                FlowRow(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(top = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                        .padding(top = 2.dp),
+                    verticalArrangement = Arrangement.Center,
                 ) {
+                    if (message.versionCount > 1) {
+                        VersionSwitcher(
+                            message = message,
+                            enabled = !isAnyStreaming,
+                            onSwitchVersion = onSwitchVersion,
+                        )
+                    }
                     if (message.content.isNotBlank()) {
                         MessageAction(
                             icon = Icons.Rounded.ContentCopy,
-                            label = "Копировать",
+                            label = stringResource(R.string.copy),
                             onClick = onCopy,
                         )
                     }
                     if (showStop) {
                         MessageAction(
                             icon = Icons.Rounded.Stop,
-                            label = "Остановить",
+                            label = stringResource(R.string.stop),
                             onClick = onStop,
                             contentColor = colors.error,
                         )
                     } else if (canRegenerate) {
                         MessageAction(
                             icon = Icons.Rounded.Refresh,
-                            label = "Заново",
+                            label = stringResource(R.string.regenerate),
                             onClick = onRegenerate,
                         )
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun VersionSwitcher(
+    message: ChatMessage,
+    enabled: Boolean,
+    onSwitchVersion: (Int) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        IconButton(
+            onClick = { onSwitchVersion(-1) },
+            enabled = enabled && message.versionIndex > 1,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.ChevronLeft,
+                contentDescription = stringResource(R.string.previous_version),
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Text(
+            text = stringResource(
+                R.string.version_short,
+                message.versionIndex,
+                message.versionCount,
+            ),
+            style = MaterialTheme.typography.labelMedium,
+            color = colors.onSurfaceVariant,
+        )
+        IconButton(
+            onClick = { onSwitchVersion(1) },
+            enabled = enabled && message.versionIndex < message.versionCount,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.ChevronRight,
+                contentDescription = stringResource(R.string.next_version),
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
@@ -257,18 +418,18 @@ private fun ReasoningSection(
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                text = if (isStreaming) "Размышляет…" else "Размышления",
+                text = stringResource(
+                    if (isStreaming) R.string.reasoning_in_progress else R.string.reasoning_title,
+                ),
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
             )
             Icon(
                 imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
-                contentDescription = if (expanded) {
-                    "Свернуть размышления"
-                } else {
-                    "Показать размышления"
-                },
+                contentDescription = stringResource(
+                    if (expanded) R.string.collapse_reasoning else R.string.expand_reasoning,
+                ),
                 tint = colors.onSurfaceVariant,
                 modifier = Modifier.size(20.dp),
             )
@@ -333,7 +494,7 @@ private fun MessageAction(
     icon: ImageVector,
     label: String,
     onClick: () -> Unit,
-    contentColor: androidx.compose.ui.graphics.Color = MaterialTheme.colorScheme.onSurfaceVariant,
+    contentColor: Color = MaterialTheme.colorScheme.onSurfaceVariant,
 ) {
     TextButton(
         onClick = onClick,

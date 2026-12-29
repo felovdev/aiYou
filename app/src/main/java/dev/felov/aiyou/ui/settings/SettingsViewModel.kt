@@ -2,7 +2,8 @@ package dev.felov.aiyou.ui.settings
 
 import androidx.lifecycle.ViewModel
 import dev.felov.aiyou.domain.model.AiSettings
-import dev.felov.aiyou.domain.model.ProviderPreset
+import dev.felov.aiyou.domain.model.ApiProfile
+import dev.felov.aiyou.domain.model.AppLanguage
 import dev.felov.aiyou.domain.model.ThemeMode
 import dev.felov.aiyou.domain.repository.SettingsRepository
 import kotlinx.coroutines.flow.StateFlow
@@ -12,13 +13,13 @@ class SettingsViewModel(
 ) : ViewModel() {
     val settings: StateFlow<AiSettings> = repository.settings
 
-    fun selectPreset(preset: ProviderPreset) = repository.selectPreset(preset)
+    fun saveProfile(profile: ApiProfile) = repository.saveProfile(profile)
 
-    fun setApiKey(key: String) = repository.setApiKey(key)
+    fun removeProfile(profileId: String) = repository.removeProfile(profileId)
 
-    fun setBaseUrl(url: String) = repository.setBaseUrl(url)
+    fun setActiveProfile(profileId: String) = repository.setActiveProfile(profileId)
 
-    fun setModel(model: String) = repository.setModel(model)
+    fun setAutoSwitchOnLimit(enabled: Boolean) = repository.setAutoSwitchOnLimit(enabled)
 
     fun setSystemPrompt(prompt: String) = repository.setSystemPrompt(prompt)
 
@@ -26,6 +27,9 @@ class SettingsViewModel(
 
     fun setThemeMode(mode: ThemeMode) = repository.setThemeMode(mode)
 
-    fun setDynamicColor(enabled: Boolean) = repository.setDynamicColor(enabled)
-}
+    fun selectPalette(paletteId: String) = repository.selectPalette(paletteId)
 
+    fun setDynamicColor(enabled: Boolean) = repository.setDynamicColor(enabled)
+
+    fun setLanguage(language: AppLanguage) = repository.setLanguage(language)
+}

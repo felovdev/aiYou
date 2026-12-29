@@ -5,5 +5,5 @@ data class Chat(
     val title: String,
     val createdAt: Long,
     val updatedAt: Long,
+    val activeLeafId: String? = null,
 )
-

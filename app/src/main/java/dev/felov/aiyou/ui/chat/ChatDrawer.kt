@@ -1,5 +1,6 @@
 package dev.felov.aiyou.ui.chat
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,7 +43,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -53,7 +56,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
-import java.util.Locale
 
 @Composable
 fun ChatDrawer(
@@ -139,7 +141,7 @@ fun ChatDrawerContent(
                         fontWeight = FontWeight.Bold,
                     )
                     Text(
-                        text = "Ваш ИИ-собеседник",
+                        text = stringResource(R.string.app_tagline),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -148,7 +150,7 @@ fun ChatDrawerContent(
                     IconButton(onClick = onCloseDrawer) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Закрыть меню",
+                            contentDescription = stringResource(R.string.back),
                         )
                     }
                 }
@@ -171,7 +173,7 @@ fun ChatDrawerContent(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Новый чат",
+                    text = stringResource(R.string.new_chat),
                     style = MaterialTheme.typography.titleSmall,
                 )
             }
@@ -187,7 +189,7 @@ fun ChatDrawerContent(
                 textStyle = MaterialTheme.typography.bodyMedium,
                 placeholder = {
                     Text(
-                        text = "Поиск по чатам",
+                        text = stringResource(R.string.search_chats),
                         style = MaterialTheme.typography.bodyMedium,
                     )
                 },
@@ -203,7 +205,7 @@ fun ChatDrawerContent(
                         IconButton(onClick = { onSearchQueryChange("") }) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Очистить поиск",
+                                contentDescription = stringResource(R.string.clear_search),
                             )
                         }
                     }
@@ -231,9 +233,9 @@ fun ChatDrawerContent(
                     verticalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     groups.forEach { group ->
-                        item(key = "header_${group.title}") {
+                        item(key = "header_${group.dateGroup.name}") {
                             Text(
-                                text = group.title,
+                                text = stringResource(group.dateGroup.labelRes()),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.padding(
@@ -280,11 +282,11 @@ fun ChatDrawerContent(
                 Spacer(Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Настройки",
+                        text = stringResource(R.string.settings),
                         style = MaterialTheme.typography.titleSmall,
                     )
                     Text(
-                        text = "Провайдер, модель и тема",
+                        text = stringResource(R.string.settings_summary),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -304,6 +306,7 @@ private fun ChatDrawerItem(
     val shape = RoundedCornerShape(18.dp)
     val background = if (selected) colors.secondaryContainer else Color.Transparent
     val contentColor = if (selected) colors.onSecondaryContainer else colors.onSurface
+    val displayTitle = chat.title.ifBlank { stringResource(R.string.new_chat) }
     val secondaryColor = if (selected) {
         colors.onSecondaryContainer.copy(alpha = 0.75f)
     } else {
@@ -328,7 +331,7 @@ private fun ChatDrawerItem(
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
             Text(
-                text = chat.title,
+                text = displayTitle,
                 style = MaterialTheme.typography.titleSmall,
                 color = contentColor,
                 maxLines = 1,
@@ -343,7 +346,7 @@ private fun ChatDrawerItem(
         IconButton(onClick = onDelete) {
             Icon(
                 imageVector = Icons.Rounded.DeleteOutline,
-                contentDescription = "Удалить чат «${chat.title}»",
+                contentDescription = stringResource(R.string.delete_chat_desc, displayTitle),
                 tint = secondaryColor,
                 modifier = Modifier.size(20.dp),
             )
@@ -377,16 +380,20 @@ private fun DrawerEmptyState(
         }
         Spacer(Modifier.height(12.dp))
         Text(
-            text = if (isSearch) "Ничего не найдено" else "Пока нет чатов",
+            text = if (isSearch) {
+                stringResource(R.string.nothing_found)
+            } else {
+                stringResource(R.string.no_chats_yet)
+            },
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Spacer(Modifier.height(4.dp))
         Text(
             text = if (isSearch) {
-                "Попробуйте изменить запрос."
+                stringResource(R.string.try_change_query)
             } else {
-                "Начните новый диалог — он появится здесь."
+                stringResource(R.string.start_dialog_hint)
             },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -396,8 +403,9 @@ private fun DrawerEmptyState(
 
 @Composable
 private fun chatTimestamp(updatedAt: Long): String {
-    val locale = remember { Locale.forLanguageTag("ru") }
-    return remember(updatedAt, locale) {
+    val locale = LocalConfiguration.current.locales[0]
+    val yesterdayLabel = stringResource(R.string.yesterday)
+    return remember(updatedAt, locale, yesterdayLabel) {
         val zone = ZoneId.systemDefault()
         val dateTime = Instant.ofEpochMilli(updatedAt).atZone(zone)
         val today = LocalDate.now(zone)
@@ -405,15 +413,32 @@ private fun chatTimestamp(updatedAt: Long): String {
         val days = ChronoUnit.DAYS.between(date, today)
         when {
             days == 0L -> dateTime.format(DateTimeFormatter.ofPattern("HH:mm", locale))
-            days == 1L -> "Вчера"
+            days == 1L -> yesterdayLabel
             date.year == today.year -> dateTime.format(DateTimeFormatter.ofPattern("d MMM", locale))
             else -> dateTime.format(DateTimeFormatter.ofPattern("d MMM yyyy", locale))
         }
     }
 }
 
+private enum class DateGroup {
+    TODAY,
+    YESTERDAY,
+    LAST_7_DAYS,
+    LAST_30_DAYS,
+    EARLIER,
+}
+
+@StringRes
+private fun DateGroup.labelRes(): Int = when (this) {
+    DateGroup.TODAY -> R.string.today
+    DateGroup.YESTERDAY -> R.string.yesterday
+    DateGroup.LAST_7_DAYS -> R.string.last_7_days
+    DateGroup.LAST_30_DAYS -> R.string.last_30_days
+    DateGroup.EARLIER -> R.string.earlier
+}
+
 private data class ChatGroup(
-    val title: String,
+    val dateGroup: DateGroup,
     val chats: List<Chat>,
 )
 
@@ -423,18 +448,18 @@ private fun groupChatsByDate(
     zone: ZoneId = ZoneId.systemDefault(),
 ): List<ChatGroup> {
     val today = Instant.ofEpochMilli(now).atZone(zone).toLocalDate()
-    val grouped = LinkedHashMap<String, MutableList<Chat>>()
+    val grouped = LinkedHashMap<DateGroup, MutableList<Chat>>()
     chats.forEach { chat ->
         val date = Instant.ofEpochMilli(chat.updatedAt).atZone(zone).toLocalDate()
         val days = ChronoUnit.DAYS.between(date, today).coerceAtLeast(0L)
-        val title = when {
-            days == 0L -> "Сегодня"
-            days == 1L -> "Вчера"
-            days < 7 -> "Последние 7 дней"
-            days < 30 -> "Последние 30 дней"
-            else -> "Ранее"
+        val dateGroup = when {
+            days == 0L -> DateGroup.TODAY
+            days == 1L -> DateGroup.YESTERDAY
+            days < 7 -> DateGroup.LAST_7_DAYS
+            days < 30 -> DateGroup.LAST_30_DAYS
+            else -> DateGroup.EARLIER
         }
-        grouped.getOrPut(title) { mutableListOf() }.add(chat)
+        grouped.getOrPut(dateGroup) { mutableListOf() }.add(chat)
     }
-    return grouped.map { (title, items) -> ChatGroup(title = title, chats = items) }
+    return grouped.map { (dateGroup, items) -> ChatGroup(dateGroup = dateGroup, chats = items) }
 }

@@ -1,25 +1,26 @@
 package dev.felov.aiyou.domain.model
 
 data class AiSettings(
-    val apiKey: String = "",
-    val baseUrl: String = ProviderPreset.DeepSeek.baseUrl,
-    val model: String = ProviderPreset.DeepSeek.defaultModel,
-    val systemPrompt: String = DEFAULT_SYSTEM_PROMPT,
+    val profiles: List<ApiProfile> = emptyList(),
+    val activeProfileId: String? = null,
+    val systemPrompt: String = "",
     val temperature: Float = DEFAULT_TEMPERATURE,
     val themeMode: ThemeMode = ThemeMode.SYSTEM,
     val dynamicColor: Boolean = true,
+    val paletteId: String = ThemePalette.DEFAULT.id,
+    val language: AppLanguage = AppLanguage.SYSTEM,
+    val autoSwitchOnLimit: Boolean = false,
 ) {
-    val preset: ProviderPreset get() = ProviderPreset.detect(baseUrl)
+    /** Активный профиль; если id не найден, используется первый сохранённый. */
+    val activeProfile: ApiProfile?
+        get() = profiles.firstOrNull { it.id == activeProfileId } ?: profiles.firstOrNull()
+
+    val palette: ThemePalette
+        get() = ThemePalette.fromId(paletteId)
 
     companion object {
-        const val DEFAULT_BASE_URL = "https://api.deepseek.com/v1"
-        const val DEFAULT_MODEL = "deepseek-chat"
         const val DEFAULT_TEMPERATURE = 0.7f
         const val MIN_TEMPERATURE = 0f
         const val MAX_TEMPERATURE = 2f
-
-        const val DEFAULT_SYSTEM_PROMPT =
-            "Ты — aiYou, полезный и дружелюбный ИИ-ассистент. Отвечай точно, " +
-                "структурированно и на языке пользователя. Используй Markdown, когда это уместно."
     }
 }

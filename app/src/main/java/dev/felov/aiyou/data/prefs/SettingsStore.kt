@@ -1,8 +1,7 @@
 package dev.felov.aiyou.data.prefs
 
 /**
- * Абстракция над зашифрованным хранилищем: позволяет тестировать
- * политику хранения ключей на JVM без Android Keystore.
+ * Абстракция над зашифрованным хранилищем настроек.
  */
 interface SettingsStore {
     fun getString(key: String, defaultValue: String): String
@@ -16,9 +15,5 @@ interface SettingsStore {
     fun putFloat(key: String, value: Float)
 
     fun putBoolean(key: String, value: Boolean)
-
-    fun getApiKey(origin: String): String
-
-    fun putApiKey(origin: String, apiKey: String)
 }
 

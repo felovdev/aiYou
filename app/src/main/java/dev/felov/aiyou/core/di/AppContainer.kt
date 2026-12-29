@@ -1,6 +1,8 @@
 package dev.felov.aiyou.core.di
 
 import android.content.Context
+import dev.felov.aiyou.data.files.AndroidAttachmentStorage
+import dev.felov.aiyou.data.files.AttachmentStorage
 import dev.felov.aiyou.data.local.AppDatabase
 import dev.felov.aiyou.data.prefs.EncryptedSettingsStore
 import dev.felov.aiyou.data.remote.AiApiService
@@ -17,7 +19,7 @@ import java.util.concurrent.TimeUnit
  * Ручной DI-контейнер: один экземпляр на процесс приложения.
  */
 class AppContainer(context: Context) {
-    private val appContext = context.applicationContext
+    val appContext: Context = context.applicationContext
 
     val settingsRepository: SettingsRepository by lazy {
         SettingsRepositoryImpl(EncryptedSettingsStore(appContext))
@@ -27,10 +29,15 @@ class AppContainer(context: Context) {
         AppDatabase.create(appContext)
     }
 
+    private val attachmentStorage: AttachmentStorage by lazy {
+        AndroidAttachmentStorage(appContext)
+    }
+
     val chatRepository: ChatRepository by lazy {
         ChatRepositoryImpl(
             dao = database.chatDao(),
             api = createApiService(createHttpClient()),
+            attachmentStorage = attachmentStorage,
             json = AiJson.instance,
         )
     }
@@ -58,4 +65,3 @@ class AppContainer(context: Context) {
             .build()
             .create(AiApiService::class.java)
 }
-

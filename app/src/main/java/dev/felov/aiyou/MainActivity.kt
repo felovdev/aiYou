@@ -9,6 +9,7 @@ import androidx.compose.runtime.getValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.felov.aiyou.domain.model.ThemeMode
 import dev.felov.aiyou.ui.AiYouApp
+import dev.felov.aiyou.ui.i18n.ProvideAppLanguage
 import dev.felov.aiyou.ui.theme.AiYouTheme
 
 class MainActivity : ComponentActivity() {
@@ -24,14 +25,17 @@ class MainActivity : ComponentActivity() {
                 ThemeMode.LIGHT -> false
                 ThemeMode.DARK -> true
             }
-            AiYouTheme(
-                darkTheme = darkTheme,
-                dynamicColor = settings.dynamicColor,
-            ) {
-                AiYouApp(
-                    container = container,
-                    settings = settings,
-                )
+            ProvideAppLanguage(settings.language) {
+                AiYouTheme(
+                    darkTheme = darkTheme,
+                    dynamicColor = settings.dynamicColor,
+                    palette = settings.palette,
+                ) {
+                    AiYouApp(
+                        container = container,
+                        settings = settings,
+                    )
+                }
             }
         }
     }

@@ -1,6 +1,7 @@
 package dev.felov.aiyou.data.remote
 
 import dev.felov.aiyou.domain.model.AiYouException
+import dev.felov.aiyou.domain.model.AiErrorType
 import dev.felov.aiyou.domain.model.CompletionEvent
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -40,14 +41,19 @@ class ChatStreamParser(
             json.parseToJsonElement(payload).jsonObjectOrNull()
         } catch (error: Exception) {
             throw AiYouException(
-                "Повреждённый ответ сервера: не удалось разобрать поток данных.",
-                error,
+                type = AiErrorType.STREAM_CORRUPTED,
+                cause = error,
             )
         } ?: return emptyList()
 
         val error = root["error"]
         if (error != null && error !is JsonNull) {
-            throw AiYouException(extractError(error))
+            val detail = extractError(error)
+            throw AiYouException(
+                type = AiErrorType.PROVIDER_ERROR,
+                detail = detail,
+                isLimit = AiErrorMapper.isLimitText(detail),
+            )
         }
 
         val choices = root["choices"] as? JsonArray ?: return emptyList()
@@ -79,7 +85,7 @@ class ChatStreamParser(
             else -> null
         } ?: error.toString()
         return message.replace(Regex("\\s+"), " ").trim().take(300)
-            .ifBlank { "Провайдер вернул ошибку." }
+            .ifBlank { "Provider returned an error." }
     }
 
     private fun JsonElement.jsonObjectOrNull(): JsonObject? = this as? JsonObject
@@ -89,4 +95,3 @@ class ChatStreamParser(
         return (element as? JsonPrimitive)?.takeIf { it.isString }?.content
     }
 }
-

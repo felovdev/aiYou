@@ -1,5 +1,7 @@
 package dev.felov.aiyou.data.remote
 
+import dev.felov.aiyou.domain.model.AiErrorType
+import dev.felov.aiyou.domain.model.AiYouException
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -11,37 +13,52 @@ import java.net.UnknownHostException
 import javax.net.ssl.SSLException
 
 object AiErrorMapper {
-    fun mapHttpError(code: Int, body: String?): String {
+    private val HTML_TAG = Regex("<[^>]+>")
+    private val WHITESPACE = Regex("\\s+")
+    private val LIMIT_PATTERN = Regex(
+        "(?i)(insufficient[_\\s-]*quota|quota|billing|balance|credit|payment|funds|" +
+            "out of money|exceeded your current quota)",
+    )
+
+    fun mapHttpError(code: Int, body: String?): AiYouException {
         val detail = extractServerMessage(body)
-        val base = when (code) {
-            400 -> "Некорректный запрос (400)."
-            401 -> "Неверный API-ключ. Проверьте ключ в настройках."
-            402 -> "Недостаточно средств на счёте провайдера. Проверьте баланс и лимиты."
-            403 -> "Доступ запрещён (403). Проверьте права API-ключа и доступ к модели."
-            404 -> "Эндпоинт или модель не найдены (404). Проверьте Base URL и название модели."
-            408, 504 -> "Сервер не ответил вовремя. Попробуйте ещё раз."
-            413 -> "Слишком большой запрос. Сократите сообщение или начните новый чат."
-            422 -> "Провайдер не принял параметры запроса (422)."
-            429 -> "Слишком много запросов или закончилась квота (429). Подождите и повторите."
-            in 500..599 -> "Ошибка на стороне провайдера ($code). Попробуйте позже."
-            else -> "Ошибка API ($code)."
+        val type = when (code) {
+            400 -> AiErrorType.HTTP_BAD_REQUEST
+            401 -> AiErrorType.HTTP_UNAUTHORIZED
+            402 -> AiErrorType.HTTP_PAYMENT_REQUIRED
+            403 -> AiErrorType.HTTP_FORBIDDEN
+            404 -> AiErrorType.HTTP_NOT_FOUND
+            408, 504 -> AiErrorType.HTTP_TIMEOUT
+            413 -> AiErrorType.HTTP_PAYLOAD_TOO_LARGE
+            422 -> AiErrorType.HTTP_UNPROCESSABLE
+            429 -> AiErrorType.HTTP_RATE_LIMITED
+            in 500..599 -> AiErrorType.HTTP_SERVER_ERROR
+            else -> AiErrorType.HTTP_UNKNOWN
         }
-        val includeDetail = code == 400 || code == 403 || code == 404 || code == 422
-        return if (includeDetail && !detail.isNullOrBlank()) "$base $detail" else base
+        return AiYouException(
+            type = type,
+            detail = detail,
+            statusCode = code,
+            isLimit = isLimitResponse(code, body),
+        )
     }
 
-    fun mapNetworkError(error: IOException): String = when (error) {
-        is SocketTimeoutException ->
-            "Сервер не ответил вовремя. Проверьте подключение и повторите."
-        is UnknownHostException ->
-            "Не удалось найти сервер. Проверьте Base URL и подключение к интернету."
-        is ConnectException ->
-            "Не удалось подключиться к серверу. Проверьте Base URL и доступность сети."
-        is SSLException ->
-            "Не удалось установить защищённое соединение (SSL). Проверьте адрес сервера."
-        else ->
-            "Сетевая ошибка: ${error.message?.take(160)?.ifBlank { "проверьте подключение" } ?: "проверьте подключение"}."
+    fun mapNetworkError(error: IOException): AiYouException {
+        val type = when (error) {
+            is SocketTimeoutException -> AiErrorType.NETWORK_TIMEOUT
+            is UnknownHostException -> AiErrorType.NETWORK_UNKNOWN_HOST
+            is ConnectException -> AiErrorType.NETWORK_CONNECT
+            is SSLException -> AiErrorType.NETWORK_SSL
+            else -> AiErrorType.NETWORK_GENERIC
+        }
+        return AiYouException(type = type, cause = error)
     }
+
+    fun isLimitResponse(code: Int, body: String?): Boolean =
+        code == 402 || code == 429 || LIMIT_PATTERN.containsMatchIn(body.orEmpty())
+
+    fun isLimitText(text: String?): Boolean =
+        LIMIT_PATTERN.containsMatchIn(text.orEmpty())
 
     fun extractServerMessage(body: String?): String? {
         if (body.isNullOrBlank()) return null
@@ -65,7 +82,5 @@ object AiErrorMapper {
 
     private fun JsonObject.text(key: String): String? =
         (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
-
-    private val HTML_TAG = Regex("<[^>]+>")
-    private val WHITESPACE = Regex("\\s+")
 }
+

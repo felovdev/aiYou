@@ -34,10 +34,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.felov.aiyou.R
 import kotlinx.coroutines.delay
 
 @Composable
@@ -61,7 +63,7 @@ fun CodeBlock(
         highlightCode(code = code, language = language, palette = palette)
     }
     val shape = RoundedCornerShape(16.dp)
-    val label = language.ifBlank { "код" }.uppercase()
+    val label = language.ifBlank { stringResource(R.string.code_label) }.uppercase()
 
     Column(
         modifier = modifier
@@ -101,7 +103,7 @@ fun CodeBlock(
                 )
                 Spacer(Modifier.width(6.dp))
                 Text(
-                    text = if (copied) "Скопировано" else "Копировать",
+                    text = stringResource(if (copied) R.string.copied else R.string.copy),
                     style = MaterialTheme.typography.labelSmall,
                 )
             }
@@ -126,4 +128,3 @@ fun CodeBlock(
         }
     }
 }
-

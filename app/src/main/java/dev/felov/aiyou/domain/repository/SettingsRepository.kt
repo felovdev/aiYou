@@ -1,20 +1,22 @@
 package dev.felov.aiyou.domain.repository
 
 import dev.felov.aiyou.domain.model.AiSettings
-import dev.felov.aiyou.domain.model.ProviderPreset
+import dev.felov.aiyou.domain.model.ApiProfile
+import dev.felov.aiyou.domain.model.AppLanguage
 import dev.felov.aiyou.domain.model.ThemeMode
 import kotlinx.coroutines.flow.StateFlow
 
 interface SettingsRepository {
     val settings: StateFlow<AiSettings>
 
-    fun selectPreset(preset: ProviderPreset)
+    /** Добавляет новый профиль или обновляет существующий с тем же id. */
+    fun saveProfile(profile: ApiProfile)
 
-    fun setApiKey(key: String)
+    fun removeProfile(profileId: String)
 
-    fun setBaseUrl(baseUrl: String)
+    fun setActiveProfile(profileId: String)
 
-    fun setModel(model: String)
+    fun setAutoSwitchOnLimit(enabled: Boolean)
 
     fun setSystemPrompt(prompt: String)
 
@@ -22,6 +24,14 @@ interface SettingsRepository {
 
     fun setThemeMode(mode: ThemeMode)
 
+    /**
+     * Выбирает пользовательскую палитру Material You и отключает режим обоев.
+     */
+    fun selectPalette(paletteId: String)
+
+    /** true — цвета обоев (Material You) на Android 12+, false — выбранная палитра. */
     fun setDynamicColor(enabled: Boolean)
+
+    fun setLanguage(language: AppLanguage)
 }
 

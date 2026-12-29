@@ -1,8 +1,10 @@
 package dev.felov.aiyou.data.remote
 
 import dev.felov.aiyou.domain.model.AiYouException
+import dev.felov.aiyou.domain.model.AiErrorType
 import dev.felov.aiyou.domain.model.CompletionEvent
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -104,14 +106,27 @@ class ChatStreamParserTest {
         val error = assertThrows(AiYouException::class.java) {
             parser.parseLine("""data: {"error":{"message":"Invalid API key","type":"auth_error"}}""")
         }
-        assertEquals("Invalid API key", error.message)
+        assertEquals(AiErrorType.PROVIDER_ERROR, error.type)
+        assertEquals("Invalid API key", error.detail)
+        assertFalse(error.isLimit)
+    }
+
+    @Test
+    fun `marks quota provider errors as limit errors for fallback`() {
+        val error = assertThrows(AiYouException::class.java) {
+            parser.parseLine(
+                """data: {"error":{"message":"You exceeded your current quota","type":"insufficient_quota"}}""",
+            )
+        }
+        assertEquals(AiErrorType.PROVIDER_ERROR, error.type)
+        assertTrue(error.isLimit)
     }
 
     @Test
     fun `throws on malformed JSON stream data`() {
-        assertThrows(AiYouException::class.java) {
+        val error = assertThrows(AiYouException::class.java) {
             parser.parseLine("""data: {"choices":[{"delta":""")
         }
+        assertEquals(AiErrorType.STREAM_CORRUPTED, error.type)
     }
 }
-

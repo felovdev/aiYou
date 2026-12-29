@@ -1,76 +1,35 @@
 package dev.felov.aiyou.domain.usecase
 
-import dev.felov.aiyou.domain.model.Chat
-import dev.felov.aiyou.domain.model.ChatMessage
-import dev.felov.aiyou.domain.model.MessageRole
+import dev.felov.aiyou.domain.model.ChatAttachment
+import dev.felov.aiyou.domain.model.SendMessageResult
 import dev.felov.aiyou.domain.repository.ChatRepository
 import dev.felov.aiyou.domain.util.ChatTitleGenerator
-import java.util.UUID
-
-data class SendMessageResult(
-    val chatId: String,
-    val assistantMessageId: String,
-)
 
 /**
- * Создаёт чат (если нужно), сохраняет сообщение пользователя и пустую
- * заготовку ответа ассистента. Сама генерация запускается отдельно.
+ * Готовит текст и заголовок нового чата, затем делегирует создание ветки
+ * репозиторию. Сообщение может быть только текстом, только вложениями или всем сразу.
  */
 class SendMessageUseCase(
     private val repository: ChatRepository,
     private val titleGenerator: ChatTitleGenerator = ChatTitleGenerator(),
 ) {
-    suspend operator fun invoke(chatId: String?, text: String): SendMessageResult {
+    suspend operator fun invoke(
+        chatId: String?,
+        text: String,
+        attachments: List<ChatAttachment> = emptyList(),
+    ): SendMessageResult {
         val messageText = text.trim()
-        require(messageText.isNotEmpty()) { "Сообщение не может быть пустым." }
-
-        val now = System.currentTimeMillis()
-        val resolvedChatId = if (chatId == null) {
-            UUID.randomUUID().toString().also { newChatId ->
-                repository.insertChat(
-                    Chat(
-                        id = newChatId,
-                        title = titleGenerator.generate(messageText),
-                        createdAt = now,
-                        updatedAt = now,
-                    ),
-                )
-            }
-        } else {
-            chatId
+        require(messageText.isNotEmpty() || attachments.isNotEmpty()) {
+            "Message must contain text or at least one attachment."
         }
 
-        val history = repository.getMessages(resolvedChatId)
-        val lastTimestamp = history.maxOfOrNull { it.createdAt } ?: 0L
-        val userTimestamp = maxOf(now, lastTimestamp + 1)
-
-        repository.insertMessage(
-            ChatMessage(
-                id = UUID.randomUUID().toString(),
-                chatId = resolvedChatId,
-                role = MessageRole.USER,
-                content = messageText,
-                createdAt = userTimestamp,
-            ),
-        )
-
-        val assistantMessageId = UUID.randomUUID().toString()
-        repository.insertMessage(
-            ChatMessage(
-                id = assistantMessageId,
-                chatId = resolvedChatId,
-                role = MessageRole.ASSISTANT,
-                content = "",
-                reasoning = "",
-                createdAt = userTimestamp + 1,
-                isComplete = false,
-            ),
-        )
-        repository.touchChat(resolvedChatId, userTimestamp)
-
-        return SendMessageResult(
-            chatId = resolvedChatId,
-            assistantMessageId = assistantMessageId,
+        val titleSource = messageText.ifBlank { attachments.firstOrNull()?.fileName.orEmpty() }
+        val title = titleGenerator.generate(titleSource)
+        return repository.sendMessage(
+            chatId = chatId,
+            text = messageText,
+            titleForNewChat = title,
+            attachments = attachments,
         )
     }
 }

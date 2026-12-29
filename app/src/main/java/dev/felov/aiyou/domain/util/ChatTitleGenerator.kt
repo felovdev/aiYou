@@ -43,7 +43,11 @@ class ChatTitleGenerator {
     }
 
     companion object {
-        const val DEFAULT_TITLE = "Новый чат"
+        /**
+         * Пустой заголовок — сигнал UI показать локализованное «Новый чат».
+         * Так fallback-название не зависит от языка, выбранного при создании чата.
+         */
+        const val DEFAULT_TITLE = ""
         const val MAX_LENGTH = 44
 
         private val WHITESPACE = Regex("\\s+")
@@ -61,4 +65,3 @@ class ChatTitleGenerator {
         private val ITALIC_UNDERSCORE = Regex("(?<![\\w_])_(?!\\s)([^_\\n]+?)_(?!\\w)")
     }
 }
-

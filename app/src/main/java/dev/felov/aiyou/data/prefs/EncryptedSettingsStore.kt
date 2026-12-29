@@ -4,14 +4,13 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
-import java.security.MessageDigest
 
 /**
- * Настройки и API-ключи в EncryptedSharedPreferences.
+ * Настройки, API-профили и ключи в EncryptedSharedPreferences.
  *
- * Ключи шифруются Android Keystore (AES-256-GCM для значений,
- * AES-256-SIV для имён). Каждый API-ключ дополнительно привязан
- * к origin Base URL и хранится под SHA-256-хешем этого origin.
+ * Мастер-ключ создаётся через Android Keystore: AES-256-GCM шифрует значения,
+ * AES-256-SIV — имена записей. Сериализованный список профилей (включая
+ * API-ключи) хранится как одно зашифрованное значение.
  */
 class EncryptedSettingsStore(context: Context) : SettingsStore {
     private val appContext = context.applicationContext
@@ -51,27 +50,8 @@ class EncryptedSettingsStore(context: Context) : SettingsStore {
         prefs.edit().putBoolean(key, value).apply()
     }
 
-    override fun getApiKey(origin: String): String =
-        prefs.getString(vaultKey(origin), "") ?: ""
-
-    override fun putApiKey(origin: String, apiKey: String) {
-        val key = vaultKey(origin)
-        val editor = prefs.edit()
-        if (apiKey.isBlank()) editor.remove(key) else editor.putString(key, apiKey)
-        editor.apply()
-    }
-
-    private fun vaultKey(origin: String): String {
-        val digest = MessageDigest.getInstance("SHA-256")
-            .digest(origin.toByteArray(Charsets.UTF_8))
-        val hex = digest.joinToString("") { byte ->
-            (byte.toInt() and 0xFF).toString(16).padStart(2, '0')
-        }
-        return API_KEY_PREFIX + hex
-    }
-
     private companion object {
         const val PREFS_NAME = "aiyou_secure_settings"
-        const val API_KEY_PREFIX = "api_key_"
     }
 }
+

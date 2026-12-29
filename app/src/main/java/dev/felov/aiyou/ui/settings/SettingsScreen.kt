@@ -3,7 +3,9 @@
 package dev.felov.aiyou.ui.settings
 
 import android.os.Build
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -29,22 +31,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
-import androidx.compose.material.icons.rounded.Key
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.OpenInNew
 import androidx.compose.material.icons.rounded.Palette
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -55,30 +53,27 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import dev.felov.aiyou.domain.model.ProviderPreset
+import dev.felov.aiyou.R
+import dev.felov.aiyou.domain.model.AppLanguage
 import dev.felov.aiyou.domain.model.ThemeMode
-import dev.felov.aiyou.domain.util.EndpointUrl
+import dev.felov.aiyou.domain.model.ThemePalette
 import dev.felov.aiyou.ui.adaptive.SettingsContentMaxWidth
+import dev.felov.aiyou.ui.theme.seedColor
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -90,11 +85,9 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
-    val focusManager = LocalFocusManager.current
+    val locale = LocalConfiguration.current.locales[0]
     val isDynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-    var apiKeyVisible by rememberSaveable { mutableStateOf(false) }
-    val hasApiKeyOrigin = EndpointUrl.originOf(settings.baseUrl) != null
-    val baseUrlInvalid = settings.baseUrl.isNotBlank() && !EndpointUrl.isValidHttpUrl(settings.baseUrl)
+    val effectiveDynamicColor = isDynamicColorSupported && settings.dynamicColor
 
     Scaffold(
         modifier = modifier.fillMaxSize(),
@@ -104,7 +97,7 @@ fun SettingsScreen(
             TopAppBar(
                 title = {
                     Text(
-                        text = "Настройки",
+                        text = stringResource(R.string.settings),
                         style = MaterialTheme.typography.titleLarge,
                     )
                 },
@@ -112,7 +105,7 @@ fun SettingsScreen(
                     IconButton(onClick = onBack) {
                         Icon(
                             imageVector = Icons.Rounded.ArrowBack,
-                            contentDescription = "Назад",
+                            contentDescription = stringResource(R.string.back),
                         )
                     }
                 },
@@ -142,194 +135,187 @@ fun SettingsScreen(
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.CheckCircle,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(16.dp),
-                )
-                Spacer(Modifier.width(6.dp))
-                Text(
-                    text = "Изменения сохраняются автоматически",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            SettingsSection(
-                title = "Провайдер и модель",
-                subtitle = "OpenAI-совместимый API. Выберите пресет или укажите сервер вручную.",
-            ) {
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    ProviderPreset.all.forEach { preset ->
-                        FilterChip(
-                            selected = settings.preset.id == preset.id,
-                            onClick = { viewModel.selectPreset(preset) },
-                            label = {
-                                Text(
-                                    text = preset.displayName,
-                                    style = MaterialTheme.typography.labelLarge,
-                                )
-                            },
-                            shape = RoundedCornerShape(12.dp),
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Rounded.CheckCircle,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(16.dp),
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.autosave_hint),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
                 }
-                Text(
-                    text = settings.preset.description,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
 
-                OutlinedTextField(
-                    value = settings.apiKey,
-                    onValueChange = viewModel::setApiKey,
-                    enabled = hasApiKeyOrigin,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    label = { Text("API-ключ") },
-                    placeholder = {
-                        Text(
-                            text = settings.preset.keyHint,
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-                    },
-                    visualTransformation = if (apiKeyVisible) {
-                        VisualTransformation.None
-                    } else {
-                        PasswordVisualTransformation()
-                    },
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Password,
-                        imeAction = ImeAction.Next,
-                    ),
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Key,
-                            contentDescription = null,
-                        )
-                    },
-                    trailingIcon = {
-                        IconButton(
-                            onClick = { apiKeyVisible = !apiKeyVisible },
-                            enabled = hasApiKeyOrigin,
-                        ) {
-                            Icon(
-                                imageVector = if (apiKeyVisible) {
-                                    Icons.Rounded.VisibilityOff
-                                } else {
-                                    Icons.Rounded.Visibility
-                                },
-                                contentDescription = if (apiKeyVisible) {
-                                    "Скрыть API-ключ"
-                                } else {
-                                    "Показать API-ключ"
-                                },
-                            )
-                        }
-                    },
-                    supportingText = {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                imageVector = Icons.Rounded.Lock,
-                                contentDescription = null,
-                                modifier = Modifier.size(13.dp),
-                            )
-                            Spacer(Modifier.width(4.dp))
+                SettingsSection(
+                    title = stringResource(R.string.api_section_title),
+                    subtitle = stringResource(R.string.api_section_subtitle),
+                ) {
+                    ApiProfilesSection(
+                        profiles = settings.profiles,
+                        activeProfileId = settings.activeProfile?.id,
+                        autoSwitchOnLimit = settings.autoSwitchOnLimit,
+                        onSelectProfile = viewModel::setActiveProfile,
+                        onSaveProfile = viewModel::saveProfile,
+                        onDeleteProfile = viewModel::removeProfile,
+                        onAutoSwitchChange = viewModel::setAutoSwitchOnLimit,
+                    )
+                }
+
+                SettingsSection(
+                    title = stringResource(R.string.generation_section_title),
+                    subtitle = stringResource(R.string.generation_section_subtitle),
+                ) {
+                    OutlinedTextField(
+                        value = settings.systemPrompt,
+                        onValueChange = viewModel::setSystemPrompt,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(16.dp),
+                        label = { Text(stringResource(R.string.system_prompt_label)) },
+                        placeholder = { Text(stringResource(R.string.system_prompt_placeholder)) },
+                        minLines = 4,
+                        maxLines = 8,
+                        supportingText = {
                             Text(
-                                text = if (hasApiKeyOrigin) {
-                                    "Шифруется на устройстве и привязан к домену Base URL."
-                                } else {
-                                    "Сначала укажите корректный Base URL."
-                                },
+                                text = stringResource(R.string.system_prompt_support),
                                 style = MaterialTheme.typography.bodySmall,
                             )
+                        },
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        val temperatureHint = stringResource(
+                            when {
+                                settings.temperature < 0.4f -> R.string.temperature_low
+                                settings.temperature <= 1.0f -> R.string.temperature_medium
+                                else -> R.string.temperature_high
+                            },
+                        )
+                        val formattedTemperature = remember(settings.temperature, locale) {
+                            String.format(locale, "%.1f", settings.temperature)
                         }
-                    },
-                )
-
-                OutlinedTextField(
-                    value = settings.baseUrl,
-                    onValueChange = viewModel::setBaseUrl,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    label = { Text("Base URL") },
-                    placeholder = { Text("https://api.openai.com/v1") },
-                    isError = baseUrlInvalid,
-                    keyboardOptions = KeyboardOptions(
-                        keyboardType = KeyboardType.Uri,
-                        imeAction = ImeAction.Next,
-                    ),
-                    supportingText = {
-                        Text(
-                            text = when {
-                                baseUrlInvalid -> "Нужен адрес вида https://host/v1"
-                                settings.baseUrl.isBlank() ->
-                                    "Укажите адрес сервера, например http://10.0.2.2:11434/v1"
-                                else -> "Можно указать полный адрес …/chat/completions."
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.temperature_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = temperatureHint,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                            ) {
+                                Text(
+                                    text = formattedTemperature,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                )
+                            }
+                        }
+                        Slider(
+                            value = settings.temperature,
+                            onValueChange = { raw ->
+                                viewModel.setTemperature((raw * 10f).roundToInt() / 10f)
                             },
-                            style = MaterialTheme.typography.bodySmall,
+                            valueRange = 0f..2f,
+                            modifier = Modifier.fillMaxWidth(),
                         )
-                    },
-                )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.temperature_precise),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                            Text(
+                                text = stringResource(R.string.temperature_creative),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
 
-                OutlinedTextField(
-                    value = settings.model,
-                    onValueChange = viewModel::setModel,
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    shape = RoundedCornerShape(16.dp),
-                    label = { Text("Модель") },
-                    placeholder = { Text("gpt-4o") },
-                    isError = settings.model.isBlank(),
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(
-                        onDone = { focusManager.clearFocus() },
-                    ),
-                    supportingText = {
+                SettingsSection(
+                    title = stringResource(R.string.appearance_section_title),
+                    subtitle = stringResource(R.string.appearance_section_subtitle),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         Text(
-                            text = if (settings.model.isBlank()) {
-                                "Укажите название модели, которое поддерживает сервер."
-                            } else {
-                                "Название должно совпадать с идентификатором модели у провайдера."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                    },
-                )
-
-                if (settings.preset.models.isNotEmpty()) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(
-                            text = "Популярные модели",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(horizontal = 4.dp),
+                            text = stringResource(R.string.theme_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
                         )
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(8.dp),
                             verticalArrangement = Arrangement.spacedBy(4.dp),
                         ) {
-                            settings.preset.models.forEach { model ->
+                            ThemeChip(
+                                mode = ThemeMode.SYSTEM,
+                                label = stringResource(R.string.theme_system),
+                                icon = Icons.Rounded.BrightnessAuto,
+                                selectedMode = settings.themeMode,
+                                onSelect = viewModel::setThemeMode,
+                            )
+                            ThemeChip(
+                                mode = ThemeMode.LIGHT,
+                                label = stringResource(R.string.theme_light),
+                                icon = Icons.Rounded.LightMode,
+                                selectedMode = settings.themeMode,
+                                onSelect = viewModel::setThemeMode,
+                            )
+                            ThemeChip(
+                                mode = ThemeMode.DARK,
+                                label = stringResource(R.string.theme_dark),
+                                icon = Icons.Rounded.DarkMode,
+                                selectedMode = settings.themeMode,
+                                onSelect = viewModel::setThemeMode,
+                            )
+                        }
+                    }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.language_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            AppLanguage.entries.forEach { language ->
                                 FilterChip(
-                                    selected = settings.model.trim() == model.id,
-                                    onClick = { viewModel.setModel(model.id) },
+                                    selected = settings.language == language,
+                                    onClick = { viewModel.setLanguage(language) },
                                     label = {
                                         Text(
-                                            text = model.label,
-                                            style = MaterialTheme.typography.labelMedium,
+                                            text = stringResource(language.labelRes()),
+                                            style = MaterialTheme.typography.labelLarge,
                                         )
                                     },
                                     shape = RoundedCornerShape(12.dp),
@@ -337,223 +323,136 @@ fun SettingsScreen(
                             }
                         }
                     }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
+
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column {
+                            Text(
+                                text = stringResource(R.string.color_scheme_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.color_scheme_subtitle),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            if (isDynamicColorSupported) {
+                                FilterChip(
+                                    selected = effectiveDynamicColor,
+                                    onClick = { viewModel.setDynamicColor(true) },
+                                    label = {
+                                        Text(
+                                            text = stringResource(R.string.color_wallpaper),
+                                            style = MaterialTheme.typography.labelLarge,
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Palette,
+                                            contentDescription = null,
+                                            modifier = Modifier.size(16.dp),
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                )
+                            }
+                            ThemePalette.entries.forEach { palette ->
+                                FilterChip(
+                                    selected = !effectiveDynamicColor && settings.palette == palette,
+                                    onClick = { viewModel.selectPalette(palette.id) },
+                                    label = {
+                                        Text(
+                                            text = stringResource(palette.labelRes()),
+                                            style = MaterialTheme.typography.labelLarge,
+                                        )
+                                    },
+                                    leadingIcon = {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(14.dp)
+                                                .clip(CircleShape)
+                                                .background(seedColor(palette)),
+                                        )
+                                    },
+                                    shape = RoundedCornerShape(12.dp),
+                                )
+                            }
+                        }
+                        if (!isDynamicColorSupported) {
+                            Text(
+                                text = stringResource(R.string.color_wallpaper_unavailable),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                 }
-            }
 
-            SettingsSection(
-                title = "Генерация",
-                subtitle = "Системный промпт и температура применяются к новым ответам.",
-            ) {
-                OutlinedTextField(
-                    value = settings.systemPrompt,
-                    onValueChange = viewModel::setSystemPrompt,
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(16.dp),
-                    label = { Text("Системный промпт") },
-                    placeholder = { Text("Опишите роль и стиль ассистента") },
-                    minLines = 4,
-                    maxLines = 8,
-                    supportingText = {
-                        Text(
-                            text = "Задаёт роль, тон и формат ответов. Пустое поле — без системной инструкции.",
-                            style = MaterialTheme.typography.bodySmall,
+                SettingsSection(title = stringResource(R.string.about_section_title)) {
+                    Row(verticalAlignment = Alignment.Top) {
+                        Icon(
+                            imageVector = Icons.Rounded.Lock,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(20.dp),
                         )
-                    },
-                )
+                        Spacer(Modifier.width(10.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.about_privacy_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                text = stringResource(R.string.about_privacy_text),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
 
-                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
+
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Температура",
+                                text = stringResource(R.string.about_version),
                                 style = MaterialTheme.typography.titleSmall,
                                 color = MaterialTheme.colorScheme.onSurface,
                             )
                             Text(
-                                text = temperatureHint(settings.temperature),
+                                text = stringResource(R.string.about_license),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = MaterialTheme.colorScheme.secondaryContainer,
-                        ) {
-                            Text(
-                                text = formatTemperature(settings.temperature),
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.onSecondaryContainer,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        TextButton(onClick = onOpenSource) {
+                            Icon(
+                                imageVector = Icons.Rounded.OpenInNew,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
                             )
+                            Spacer(Modifier.width(5.dp))
+                            Text(stringResource(R.string.about_github))
                         }
                     }
-                    Slider(
-                        value = settings.temperature,
-                        onValueChange = { raw ->
-                            viewModel.setTemperature((raw * 10f).roundToInt() / 10f)
-                        },
-                        valueRange = 0f..2f,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        Text(
-                            text = "Точнее",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        Text(
-                            text = "Креативнее",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
-            }
-
-            SettingsSection(
-                title = "Оформление",
-                subtitle = "Тема приложения и адаптация цветов под устройство.",
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(
-                        text = "Тема приложения",
-                        style = MaterialTheme.typography.titleSmall,
-                        color = MaterialTheme.colorScheme.onSurface,
-                    )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        ThemeChip(
-                            mode = ThemeMode.SYSTEM,
-                            label = "Системная",
-                            icon = Icons.Rounded.BrightnessAuto,
-                            selectedMode = settings.themeMode,
-                            onSelect = viewModel::setThemeMode,
-                        )
-                        ThemeChip(
-                            mode = ThemeMode.LIGHT,
-                            label = "Светлая",
-                            icon = Icons.Rounded.LightMode,
-                            selectedMode = settings.themeMode,
-                            onSelect = viewModel::setThemeMode,
-                        )
-                        ThemeChip(
-                            mode = ThemeMode.DARK,
-                            label = "Тёмная",
-                            icon = Icons.Rounded.DarkMode,
-                            selectedMode = settings.themeMode,
-                            onSelect = viewModel::setThemeMode,
-                        )
-                    }
-                }
-
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Palette,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp),
-                    )
-                    Spacer(Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Динамические цвета",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = if (isDynamicColorSupported) {
-                                MaterialTheme.colorScheme.onSurface
-                            } else {
-                                MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f)
-                            },
-                        )
-                        Text(
-                            text = if (isDynamicColorSupported) {
-                                "Цвета обоев и системной темы (Material You)."
-                            } else {
-                                "Доступно на Android 12 и новее. Сейчас используется фирменная палитра."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    Switch(
-                        checked = isDynamicColorSupported && settings.dynamicColor,
-                        onCheckedChange = viewModel::setDynamicColor,
-                        enabled = isDynamicColorSupported,
-                    )
-                }
-            }
-
-            SettingsSection(title = "О приложении") {
-                Row(verticalAlignment = Alignment.Top) {
-                    Icon(
-                        imageVector = Icons.Rounded.Lock,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(20.dp),
-                    )
-                    Spacer(Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "Данные остаются у вас",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Spacer(Modifier.height(2.dp))
-                        Text(
-                            text = "История и настройки хранятся локально: Room и " +
-                                "EncryptedSharedPreferences с Android Keystore. Сообщения " +
-                                "отправляются только на выбранный Base URL.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                }
-
-                HorizontalDivider(
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
-                )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "aiYou 1.0.0",
-                            style = MaterialTheme.typography.titleSmall,
-                            color = MaterialTheme.colorScheme.onSurface,
-                        )
-                        Text(
-                            text = "Лицензия GPL-3.0 · Исходный код открыт",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                    TextButton(onClick = onOpenSource) {
-                        Icon(
-                            imageVector = Icons.Rounded.OpenInNew,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp),
-                        )
-                        Spacer(Modifier.width(5.dp))
-                        Text("GitHub")
-                    }
-                }
-            }
 
                 Spacer(Modifier.height(8.dp))
             }
@@ -631,11 +530,22 @@ private fun ThemeChip(
     )
 }
 
-private fun formatTemperature(value: Float): String =
-    String.format(Locale.forLanguageTag("ru"), "%.1f", value)
+@StringRes
+private fun ThemePalette.labelRes(): Int = when (this) {
+    ThemePalette.INDIGO -> R.string.palette_indigo
+    ThemePalette.BLUE -> R.string.palette_blue
+    ThemePalette.TEAL -> R.string.palette_teal
+    ThemePalette.GREEN -> R.string.palette_green
+    ThemePalette.ORANGE -> R.string.palette_orange
+    ThemePalette.ROSE -> R.string.palette_rose
+    ThemePalette.VIOLET -> R.string.palette_violet
+    ThemePalette.GRAPHITE -> R.string.palette_graphite
+}
 
-private fun temperatureHint(value: Float): String = when {
-    value < 0.4f -> "Более точные и предсказуемые ответы"
-    value <= 1.0f -> "Баланс точности и творчества"
-    else -> "Более разнообразные и смелые ответы"
+@StringRes
+private fun AppLanguage.labelRes(): Int = when (this) {
+    AppLanguage.SYSTEM -> R.string.language_system
+    AppLanguage.RUSSIAN -> R.string.language_russian
+    AppLanguage.ENGLISH -> R.string.language_english
+    AppLanguage.CHINESE -> R.string.language_chinese
 }

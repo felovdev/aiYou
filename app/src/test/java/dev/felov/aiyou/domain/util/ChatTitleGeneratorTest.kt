@@ -9,8 +9,9 @@ class ChatTitleGeneratorTest {
     private val generator = ChatTitleGenerator()
 
     @Test
-    fun `blank input falls back to the default title`() {
-        assertEquals("Новый чат", generator.generate("   \n\t  "))
+    fun `blank input falls back to the localized-title marker`() {
+        assertEquals(ChatTitleGenerator.DEFAULT_TITLE, generator.generate("   \n\t  "))
+        assertEquals("", generator.generate("   \n\t  "))
     }
 
     @Test
@@ -50,7 +51,7 @@ class ChatTitleGeneratorTest {
 
     @Test
     fun `falls back when the message consists only of code`() {
-        assertEquals("Новый чат", generator.generate("```kotlin\nfun main() {}\n```"))
+        assertEquals("", generator.generate("```kotlin\nfun main() {}\n```"))
     }
 
     @Test
@@ -71,4 +72,3 @@ class ChatTitleGeneratorTest {
         assertFalse(title.trimEnd('…').endsWith(" "))
     }
 }
-

@@ -13,6 +13,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.dp
 import androidx.core.view.WindowCompat
+import dev.felov.aiyou.domain.model.ThemePalette
 
 private val AiYouShapes = Shapes(
     extraSmall = RoundedCornerShape(8.dp),
@@ -23,13 +24,14 @@ private val AiYouShapes = Shapes(
 )
 
 /**
- * Material You: на Android 12+ берём динамическую палитру системы,
- * на более старых версиях — фирменную индиго-палитру aiYou.
+ * Material You: режим обоев (Android 12+) или выбранная пользователем
+ * палитра, из которой строятся светлая и тёмная схемы.
  */
 @Composable
 fun AiYouTheme(
     darkTheme: Boolean,
     dynamicColor: Boolean,
+    palette: ThemePalette,
     content: @Composable () -> Unit,
 ) {
     val colorScheme = when {
@@ -38,8 +40,7 @@ fun AiYouTheme(
             if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         }
 
-        darkTheme -> AiYouDarkColorScheme
-        else -> AiYouLightColorScheme
+        else -> aiYouColorScheme(palette = palette, darkTheme = darkTheme)
     }
 
     val view = LocalView.current
@@ -59,4 +60,3 @@ fun AiYouTheme(
         content = content,
     )
 }
-

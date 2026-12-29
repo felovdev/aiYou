@@ -1,5 +1,8 @@
 package dev.felov.aiyou.ui.chat
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,8 +24,11 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.ArrowDropDown
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Menu
 import androidx.compose.material.icons.rounded.Settings
@@ -30,11 +36,15 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
@@ -57,16 +67,20 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.felov.aiyou.R
+import dev.felov.aiyou.domain.model.AiSettings
 import dev.felov.aiyou.domain.model.Chat
+import dev.felov.aiyou.domain.model.ChatAttachment
 import dev.felov.aiyou.domain.model.ChatMessage
 import dev.felov.aiyou.domain.model.MessageRole
 import dev.felov.aiyou.ui.adaptive.ChatContentMaxWidth
@@ -76,13 +90,14 @@ import kotlinx.coroutines.launch
 
 /**
  * Экран чата. На телефонах список диалогов открывается в ModalNavigationDrawer,
- * на планшетах и в широких окнах он всегда виден как отдельная левая панель,
- * а область диалога занимает оставшееся место.
+ * на планшетах и в широких окнах он всегда виден как отдельная левая панель.
+ * В верхней панели можно быстро переключать API-профили.
  */
 @Composable
 fun ChatScreen(
     viewModel: ChatViewModel,
-    modelName: String,
+    settings: AiSettings,
+    onSelectProfile: (String) -> Unit,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -93,14 +108,23 @@ fun ChatScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val focusRequester = remember { FocusRequester() }
     val clipboard = LocalClipboardManager.current
+    val copiedLabel = stringResource(R.string.copied)
     var pendingDelete by remember { mutableStateOf<Chat?>(null) }
+
+    val attachmentPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenMultipleDocuments(),
+    ) { uris ->
+        if (uris.isNotEmpty()) {
+            viewModel.addAttachments(uris.map { it.toString() })
+        }
+    }
 
     fun copyText(text: String) {
         clipboard.setText(AnnotatedString(text))
         scope.launch {
             snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(
-                message = "Скопировано",
+                message = copiedLabel,
                 duration = SnackbarDuration.Short,
             )
         }
@@ -154,6 +178,8 @@ fun ChatScreen(
     }
     val requestDelete: (Chat) -> Unit = { chat -> pendingDelete = chat }
     val handleCopy: (String) -> Unit = { text -> copyText(text) }
+    val pickAttachments: () -> Unit = { attachmentPicker.launch(arrayOf("*/*")) }
+
     if (adaptiveLayout.useTwoPane) {
         Row(modifier = modifier.fillMaxSize()) {
             Surface(
@@ -185,18 +211,23 @@ fun ChatScreen(
             )
             ChatPane(
                 uiState = uiState,
-                modelName = modelName,
+                settings = settings,
                 snackbarHostState = snackbarHostState,
                 focusRequester = focusRequester,
                 showMenuButton = false,
                 onOpenDrawer = {},
                 onOpenSettings = openSettings,
                 onNewChat = startNewChat,
+                onSelectProfile = onSelectProfile,
                 onInputChange = viewModel::onInputChange,
                 onSend = viewModel::sendMessage,
                 onStop = viewModel::stopGeneration,
                 onRegenerate = viewModel::regenerate,
                 onCopy = handleCopy,
+                onEdit = viewModel::startEditing,
+                onSwitchVersion = viewModel::switchMessageVersion,
+                onPickAttachments = pickAttachments,
+                onRemoveAttachment = viewModel::removePendingAttachment,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight(),
@@ -223,18 +254,23 @@ fun ChatScreen(
         ) {
             ChatPane(
                 uiState = uiState,
-                modelName = modelName,
+                settings = settings,
                 snackbarHostState = snackbarHostState,
                 focusRequester = focusRequester,
                 showMenuButton = true,
                 onOpenDrawer = { scope.launch { drawerState.open() } },
                 onOpenSettings = openSettings,
                 onNewChat = startNewChat,
+                onSelectProfile = onSelectProfile,
                 onInputChange = viewModel::onInputChange,
                 onSend = viewModel::sendMessage,
                 onStop = viewModel::stopGeneration,
                 onRegenerate = viewModel::regenerate,
                 onCopy = handleCopy,
+                onEdit = viewModel::startEditing,
+                onSwitchVersion = viewModel::switchMessageVersion,
+                onPickAttachments = pickAttachments,
+                onRemoveAttachment = viewModel::removePendingAttachment,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -250,26 +286,47 @@ fun ChatScreen(
             onDismiss = { pendingDelete = null },
         )
     }
+
+    val editingMessage = uiState.editingMessageId?.let { id ->
+        uiState.messages.firstOrNull { it.id == id }
+    }
+    if (editingMessage != null) {
+        EditMessageDialog(
+            draft = uiState.editDraft,
+            canSave = uiState.editDraft.trim().isNotEmpty() || editingMessage.attachments.isNotEmpty(),
+            onDraftChange = viewModel::onEditDraftChange,
+            onConfirm = viewModel::saveEditing,
+            onDismiss = viewModel::cancelEditing,
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ChatPane(
     uiState: ChatUiState,
-    modelName: String,
+    settings: AiSettings,
     snackbarHostState: SnackbarHostState,
     focusRequester: FocusRequester,
     showMenuButton: Boolean,
     onOpenDrawer: () -> Unit,
     onOpenSettings: () -> Unit,
     onNewChat: () -> Unit,
+    onSelectProfile: (String) -> Unit,
     onInputChange: (String) -> Unit,
     onSend: () -> Unit,
     onStop: () -> Unit,
     onRegenerate: (String) -> Unit,
     onCopy: (String) -> Unit,
+    onEdit: (String) -> Unit,
+    onSwitchVersion: (String, Int) -> Unit,
+    onPickAttachments: () -> Unit,
+    onRemoveAttachment: (ChatAttachment) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    var profileMenuExpanded by remember { mutableStateOf(false) }
+    val activeProfile = settings.activeProfile
+
     Scaffold(
         modifier = modifier.fillMaxSize(),
         containerColor = MaterialTheme.colorScheme.surface,
@@ -277,36 +334,113 @@ private fun ChatPane(
         topBar = {
             TopAppBar(
                 title = {
-                    if (uiState.activeChatId == null && !uiState.isLoadingMessages) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_sparkle),
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(22.dp),
-                            )
-                            Spacer(Modifier.width(6.dp))
+                    Column {
+                        if (uiState.activeChatId == null && !uiState.isLoadingMessages) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_sparkle),
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.primary,
+                                    modifier = Modifier.size(22.dp),
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "aiYou",
+                                    style = MaterialTheme.typography.titleLarge,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
+                        } else {
                             Text(
-                                text = "aiYou",
-                                style = MaterialTheme.typography.titleLarge,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    } else {
-                        Column {
-                            Text(
-                                text = uiState.activeTitle,
+                                text = uiState.activeChat?.title?.takeIf { it.isNotBlank() }
+                                    ?: stringResource(R.string.new_chat),
                                 style = MaterialTheme.typography.titleLarge,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
                             )
-                            if (modelName.isNotBlank()) {
+                        }
+                        Box {
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { profileMenuExpanded = true }
+                                    .padding(end = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
                                 Text(
-                                    text = modelName,
+                                    text = activeProfile?.let { profile ->
+                                        listOf(profile.name, profile.model)
+                                            .filter { it.isNotBlank() }
+                                            .joinToString(" · ")
+                                    } ?: stringResource(R.string.no_api_selected),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                Icon(
+                                    imageVector = Icons.Rounded.ArrowDropDown,
+                                    contentDescription = stringResource(R.string.choose_api),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = profileMenuExpanded,
+                                onDismissRequest = { profileMenuExpanded = false },
+                            ) {
+                                settings.profiles.forEach { profile ->
+                                    DropdownMenuItem(
+                                        text = {
+                                            Column {
+                                                Text(
+                                                    text = profile.name,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                                Text(
+                                                    text = profile.model,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        },
+                                        onClick = {
+                                            profileMenuExpanded = false
+                                            onSelectProfile(profile.id)
+                                        },
+                                        leadingIcon = if (profile.id == activeProfile?.id) {
+                                            {
+                                                Icon(
+                                                    imageVector = Icons.Rounded.Check,
+                                                    contentDescription = null,
+                                                    tint = MaterialTheme.colorScheme.primary,
+                                                )
+                                            }
+                                        } else {
+                                            null
+                                        },
+                                    )
+                                }
+                                if (settings.profiles.isNotEmpty()) {
+                                    HorizontalDivider()
+                                }
+                                DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.add_api_short)) },
+                                    onClick = {
+                                        profileMenuExpanded = false
+                                        onOpenSettings()
+                                    },
+                                    leadingIcon = {
+                                        Icon(
+                                            imageVector = Icons.Rounded.Add,
+                                            contentDescription = null,
+                                        )
+                                    },
                                 )
                             }
                         }
@@ -317,7 +451,7 @@ private fun ChatPane(
                         IconButton(onClick = onOpenDrawer) {
                             Icon(
                                 imageVector = Icons.Rounded.Menu,
-                                contentDescription = "Открыть меню чатов",
+                                contentDescription = stringResource(R.string.open_chat_menu),
                             )
                         }
                     }
@@ -326,13 +460,13 @@ private fun ChatPane(
                     IconButton(onClick = onNewChat) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
-                            contentDescription = "Новый чат",
+                            contentDescription = stringResource(R.string.new_chat),
                         )
                     }
                     IconButton(onClick = onOpenSettings) {
                         Icon(
                             imageVector = Icons.Rounded.Settings,
-                            contentDescription = "Настройки",
+                            contentDescription = stringResource(R.string.settings),
                         )
                     }
                 },
@@ -346,9 +480,13 @@ private fun ChatPane(
             ChatInputBar(
                 value = uiState.input,
                 onValueChange = onInputChange,
+                pendingAttachments = uiState.pendingAttachments,
+                isImportingAttachments = uiState.isImportingAttachments,
                 isStreaming = uiState.isStreaming,
                 onSend = onSend,
                 onStop = onStop,
+                onPickAttachments = onPickAttachments,
+                onRemoveAttachment = onRemoveAttachment,
                 focusRequester = focusRequester,
             )
         },
@@ -390,9 +528,7 @@ private fun ChatPane(
                     }
 
                     uiState.messages.isEmpty() && !uiState.isStreaming -> {
-                        EmptyChatState(
-                            modifier = Modifier.fillMaxSize(),
-                        )
+                        EmptyChatState(modifier = Modifier.fillMaxSize())
                     }
 
                     else -> {
@@ -403,6 +539,8 @@ private fun ChatPane(
                             onCopy = onCopy,
                             onRegenerate = onRegenerate,
                             onStop = onStop,
+                            onEdit = onEdit,
+                            onSwitchVersion = onSwitchVersion,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -418,6 +556,7 @@ private fun DeleteChatDialog(
     onConfirm: () -> Unit,
     onDismiss: () -> Unit,
 ) {
+    val displayTitle = chat.title.ifBlank { stringResource(R.string.new_chat) }
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = {
@@ -428,14 +567,13 @@ private fun DeleteChatDialog(
         },
         title = {
             Text(
-                text = "Удалить чат?",
+                text = stringResource(R.string.delete_chat_title),
                 style = MaterialTheme.typography.titleLarge,
             )
         },
         text = {
             Text(
-                text = "Чат «${chat.title}» и все его сообщения будут удалены " +
-                    "без возможности восстановления.",
+                text = stringResource(R.string.delete_chat_message, displayTitle),
                 style = MaterialTheme.typography.bodyMedium,
             )
         },
@@ -446,12 +584,68 @@ private fun DeleteChatDialog(
                     contentColor = MaterialTheme.colorScheme.error,
                 ),
             ) {
-                Text("Удалить")
+                Text(stringResource(R.string.delete))
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Отмена")
+                Text(stringResource(R.string.cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun EditMessageDialog(
+    draft: String,
+    canSave: Boolean,
+    onDraftChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.edit_message_title),
+                style = MaterialTheme.typography.titleLarge,
+            )
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = stringResource(R.string.edit_message_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = onDraftChange,
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    minLines = 3,
+                    maxLines = 8,
+                )
+                if (!canSave) {
+                    Text(
+                        text = stringResource(R.string.message_empty),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onConfirm,
+                enabled = canSave,
+            ) {
+                Text(stringResource(R.string.save_and_send))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.cancel))
             }
         },
     )
@@ -465,6 +659,8 @@ private fun ChatMessageList(
     onCopy: (String) -> Unit,
     onRegenerate: (String) -> Unit,
     onStop: () -> Unit,
+    onEdit: (String) -> Unit,
+    onSwitchVersion: (String, Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val reversedMessages = remember(messages) { messages.asReversed() }
@@ -523,6 +719,8 @@ private fun ChatMessageList(
                 onCopy = { onCopy(message.content) },
                 onRegenerate = { onRegenerate(message.id) },
                 onStop = onStop,
+                onEdit = { onEdit(message.id) },
+                onSwitchVersion = { direction -> onSwitchVersion(message.id, direction) },
             )
         }
     }
