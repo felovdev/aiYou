@@ -1,7 +1,7 @@
 # aiYou
 
 [![Build aiYou APK](https://github.com/felovdev/aiYou/actions/workflows/build-apk.yml/badge.svg?branch=main)](https://github.com/felovdev/aiYou/actions/workflows/build-apk.yml)
-[![Latest APK](https://img.shields.io/github/v/release/felovdev/aiYou?include_prereleases&label=APK)](https://github.com/felovdev/aiYou/releases)
+[![Latest APK](https://img.shields.io/github/v/release/felovdev/aiYou?label=APK)](https://github.com/felovdev/aiYou/releases)
 [![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-blue.svg)](LICENSE)
 
 **aiYou** — нативный Android-клиент для общения с нейросетями по вашему API-ключу.  
@@ -248,7 +248,7 @@ Workflow: [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml)
 3. Иначе запускает `testDebugUnitTest assembleDebug` (APK подписывается debug-ключом runner'а).
 4. Копирует итог в `dist/aiYou.apk`, считает SHA-256, пишет сводку.
 5. Загружает артефакт **`aiYou-apk`** (файл `aiYou.apk`, хранение 30 дней).
-6. Создаёт/обновляет **prerelease** с тегом `build-<номер запуска>` и прикрепляет `aiYou.apk`.
+6. Создаёт/обновляет **GitHub Release** с тегом `build-<номер запуска>` и прикрепляет `aiYou.apk`.
 
 Если сборка упала, Release не создаётся. Повторный запуск workflow с тем же номером
 перезаписывает APK в существующем релизе.

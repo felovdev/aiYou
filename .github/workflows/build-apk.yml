@@ -121,6 +121,5 @@ jobs:
             gh release create "$TAG" dist/aiYou.apk \
               --target "$GITHUB_SHA" \
               --title "aiYou · сборка ${GITHUB_RUN_NUMBER}" \
-              --notes "$NOTES" \
-              --prerelease
+              --notes "$NOTES"
           fi
