@@ -6,6 +6,7 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.withStyle
 import java.util.concurrent.ConcurrentHashMap
 
 data class CodePalette(
@@ -282,4 +283,3 @@ private fun isFollowedByChar(code: String, from: Int, target: Char): Boolean {
     while (index < code.length && (code[index] == ' ' || code[index] == '\t')) index++
     return index < code.length && code[index] == target
 }
-

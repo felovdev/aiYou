@@ -26,7 +26,8 @@ object AiErrorMapper {
             in 500..599 -> "Ошибка на стороне провайдера ($code). Попробуйте позже."
             else -> "Ошибка API ($code)."
         }
-        return if (detail.isNullOrBlank()) base else "$base $detail"
+        val includeDetail = code == 400 || code == 403 || code == 404 || code == 422
+        return if (includeDetail && !detail.isNullOrBlank()) "$base $detail" else base
     }
 
     fun mapNetworkError(error: IOException): String = when (error) {
@@ -60,4 +61,3 @@ object AiErrorMapper {
     private fun JsonObject.text(key: String): String? =
         (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content
 }
-

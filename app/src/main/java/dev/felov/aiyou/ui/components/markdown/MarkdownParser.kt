@@ -260,8 +260,7 @@ object MarkdownParser {
     }
 
     private fun indentLevel(indent: String): Int {
-        val width = indent.sumOf { if (it == '\t') 4 else 1 }
+        val width = indent.fold(0) { total, char -> total + if (char == '\t') 4 else 1 }
         return (width / 2).coerceIn(0, 3)
     }
 }
-

@@ -26,7 +26,7 @@ object EndpointUrl {
         val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return null
         val scheme = uri.scheme?.lowercase() ?: return null
         if (scheme != "http" && scheme != "https") return null
-        val host = uri.host?.lowercase()?.removePrefix("[").removeSuffix("]") ?: return null
+        val host = uri.host?.lowercase()?.removePrefix("[")?.removeSuffix("]") ?: return null
         if (host.isBlank()) return null
         val port = when {
             uri.port > 0 -> uri.port
@@ -56,4 +56,3 @@ object EndpointUrl {
         }
     }
 }
-
