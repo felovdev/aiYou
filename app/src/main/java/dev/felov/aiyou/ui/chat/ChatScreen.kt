@@ -83,7 +83,6 @@ import kotlinx.coroutines.launch
 fun ChatScreen(
     viewModel: ChatViewModel,
     modelName: String,
-    needsApiKey: Boolean,
     onOpenSettings: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -133,6 +132,14 @@ fun ChatScreen(
         }
     }
 
+    // При переходе в двухпанельный режим (поворот, разворачивание складного
+    // устройства, изменение размера окна) модальный Drawer должен быть закрыт.
+    LaunchedEffect(adaptiveLayout.useTwoPane) {
+        if (adaptiveLayout.useTwoPane) {
+            drawerState.close()
+        }
+    }
+
     val selectChat: (String) -> Unit = { chatId ->
         viewModel.selectChat(chatId)
         if (!adaptiveLayout.useTwoPane) {
@@ -147,11 +154,6 @@ fun ChatScreen(
     }
     val requestDelete: (Chat) -> Unit = { chat -> pendingDelete = chat }
     val handleCopy: (String) -> Unit = { text -> copyText(text) }
-    val suggestionClick: (String) -> Unit = { prompt ->
-        viewModel.onInputChange(prompt)
-        focusRequester.requestFocus()
-    }
-
     if (adaptiveLayout.useTwoPane) {
         Row(modifier = modifier.fillMaxSize()) {
             Surface(
@@ -184,7 +186,6 @@ fun ChatScreen(
             ChatPane(
                 uiState = uiState,
                 modelName = modelName,
-                needsApiKey = needsApiKey,
                 snackbarHostState = snackbarHostState,
                 focusRequester = focusRequester,
                 showMenuButton = false,
@@ -196,7 +197,6 @@ fun ChatScreen(
                 onStop = viewModel::stopGeneration,
                 onRegenerate = viewModel::regenerate,
                 onCopy = handleCopy,
-                onSuggestionClick = suggestionClick,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight(),
@@ -224,7 +224,6 @@ fun ChatScreen(
             ChatPane(
                 uiState = uiState,
                 modelName = modelName,
-                needsApiKey = needsApiKey,
                 snackbarHostState = snackbarHostState,
                 focusRequester = focusRequester,
                 showMenuButton = true,
@@ -236,7 +235,6 @@ fun ChatScreen(
                 onStop = viewModel::stopGeneration,
                 onRegenerate = viewModel::regenerate,
                 onCopy = handleCopy,
-                onSuggestionClick = suggestionClick,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -259,7 +257,6 @@ fun ChatScreen(
 private fun ChatPane(
     uiState: ChatUiState,
     modelName: String,
-    needsApiKey: Boolean,
     snackbarHostState: SnackbarHostState,
     focusRequester: FocusRequester,
     showMenuButton: Boolean,
@@ -271,7 +268,6 @@ private fun ChatPane(
     onStop: () -> Unit,
     onRegenerate: (String) -> Unit,
     onCopy: (String) -> Unit,
-    onSuggestionClick: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Scaffold(
@@ -395,9 +391,6 @@ private fun ChatPane(
 
                     uiState.messages.isEmpty() && !uiState.isStreaming -> {
                         EmptyChatState(
-                            needsApiKey = needsApiKey,
-                            onOpenSettings = onOpenSettings,
-                            onSuggestionClick = onSuggestionClick,
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
@@ -534,4 +527,3 @@ private fun ChatMessageList(
         }
     }
 }
-

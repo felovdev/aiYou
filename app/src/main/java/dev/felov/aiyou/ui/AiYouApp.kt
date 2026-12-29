@@ -9,7 +9,6 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import dev.felov.aiyou.core.di.AppContainer
 import dev.felov.aiyou.domain.model.AiSettings
-import dev.felov.aiyou.domain.util.EndpointUrl
 import dev.felov.aiyou.ui.chat.ChatScreen
 import dev.felov.aiyou.ui.chat.ChatViewModel
 import dev.felov.aiyou.ui.settings.SettingsScreen
@@ -26,7 +25,6 @@ fun AiYouApp(
 ) {
     val navController = rememberNavController()
     val uriHandler = LocalUriHandler.current
-    val needsApiKey = settings.apiKey.isBlank() && !EndpointUrl.isLocal(settings.baseUrl)
 
     NavHost(
         navController = navController,
@@ -40,7 +38,6 @@ fun AiYouApp(
             ChatScreen(
                 viewModel = viewModel,
                 modelName = settings.model.trim(),
-                needsApiKey = needsApiKey,
                 onOpenSettings = {
                     navController.navigate(ROUTE_SETTINGS) {
                         launchSingleTop = true
@@ -60,4 +57,3 @@ fun AiYouApp(
         }
     }
 }
-
