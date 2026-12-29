@@ -126,8 +126,9 @@ private fun AssistantMessage(
     modifier: Modifier = Modifier,
 ) {
     val colors = MaterialTheme.colorScheme
-    val showStop = isLastAssistant && message.isStreaming
-    val canRegenerate = isLastAssistant && message.isComplete && !isAnyStreaming
+    val isActivelyStreaming = isAnyStreaming && message.isStreaming
+    val showStop = isLastAssistant && isActivelyStreaming
+    val canRegenerate = isLastAssistant && !isAnyStreaming
     val showActions = message.content.isNotBlank() || showStop || canRegenerate
 
     Row(
@@ -168,7 +169,10 @@ private fun AssistantMessage(
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                 ) {
                     if (message.reasoning.isNotBlank()) {
-                        ReasoningSection(message = message)
+                        ReasoningSection(
+                            message = message,
+                            isStreaming = isActivelyStreaming,
+                        )
                     }
                     if (message.reasoning.isNotBlank() && message.content.isNotBlank()) {
                         Spacer(Modifier.height(8.dp))
@@ -177,8 +181,14 @@ private fun AssistantMessage(
                         SelectionContainer {
                             MarkdownText(markdown = message.content)
                         }
-                    } else if (message.isStreaming) {
+                    } else if (isActivelyStreaming) {
                         TypingIndicator()
+                    } else if (!message.isComplete) {
+                        Text(
+                            text = "Ответ не был завершён. Нажмите «Заново», чтобы повторить.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                        )
                     }
                 }
             }
@@ -221,12 +231,13 @@ private fun AssistantMessage(
 @Composable
 private fun ReasoningSection(
     message: ChatMessage,
+    isStreaming: Boolean,
 ) {
     val colors = MaterialTheme.colorScheme
-    var expanded by rememberSaveable(message.id) { mutableStateOf(message.isStreaming) }
+    var expanded by rememberSaveable(message.id) { mutableStateOf(isStreaming) }
 
-    LaunchedEffect(message.isComplete) {
-        if (message.isComplete) expanded = false
+    LaunchedEffect(isStreaming, message.isComplete) {
+        if (message.isComplete || !isStreaming) expanded = false
     }
 
     Column(modifier = Modifier.fillMaxWidth()) {
@@ -246,7 +257,7 @@ private fun ReasoningSection(
             )
             Spacer(Modifier.width(6.dp))
             Text(
-                text = if (message.isStreaming) "Размышляет…" else "Размышления",
+                text = if (isStreaming) "Размышляет…" else "Размышления",
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.onSurfaceVariant,
                 modifier = Modifier.weight(1f),
@@ -341,4 +352,3 @@ private fun MessageAction(
         )
     }
 }
-

@@ -39,6 +39,7 @@ interface ChatRepository {
 
     /**
      * Закрывает «зависшие» потоковые сообщения, оставшиеся после смерти процесса.
+     * Сообщения, созданные уже в текущем процессе, не затрагиваются.
      */
     suspend fun finalizeInterruptedStreams()
 
@@ -47,4 +48,3 @@ interface ChatRepository {
         settings: AiSettings,
     ): Flow<CompletionEvent>
 }
-

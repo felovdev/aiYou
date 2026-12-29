@@ -11,8 +11,6 @@ data class AiSettings(
 ) {
     val preset: ProviderPreset get() = ProviderPreset.detect(baseUrl)
 
-    val isEndpointValid: Boolean get() = isHttpEndpoint(baseUrl)
-
     companion object {
         const val DEFAULT_BASE_URL = "https://api.deepseek.com/v1"
         const val DEFAULT_MODEL = "deepseek-chat"
@@ -23,12 +21,5 @@ data class AiSettings(
         const val DEFAULT_SYSTEM_PROMPT =
             "Ты — aiYou, полезный и дружелюбный ИИ-ассистент. Отвечай точно, " +
                 "структурированно и на языке пользователя. Используй Markdown, когда это уместно."
-
-        private fun isHttpEndpoint(value: String): Boolean {
-            val lower = value.trim().lowercase()
-            return (lower.startsWith("https://") || lower.startsWith("http://")) &&
-                lower.length > "https://".length
-        }
     }
 }
-

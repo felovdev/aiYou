@@ -47,10 +47,12 @@ interface ChatDao {
     @Query("DELETE FROM chats WHERE id = :chatId")
     suspend fun deleteChat(chatId: String)
 
-    @Query("DELETE FROM messages WHERE isComplete = 0 AND content = '' AND reasoning = ''")
-    suspend fun deleteEmptyIncompleteMessages()
+    @Query(
+        "DELETE FROM messages WHERE isComplete = 0 AND content = '' AND reasoning = '' " +
+            "AND createdAt < :cutoff",
+    )
+    suspend fun deleteEmptyIncompleteMessages(cutoff: Long)
 
-    @Query("UPDATE messages SET isComplete = 1 WHERE isComplete = 0")
-    suspend fun completeIncompleteMessages()
+    @Query("UPDATE messages SET isComplete = 1 WHERE isComplete = 0 AND createdAt < :cutoff")
+    suspend fun completeIncompleteMessages(cutoff: Long)
 }
-

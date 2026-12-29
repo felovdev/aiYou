@@ -35,6 +35,12 @@ class ChatRepositoryImpl(
     private val api: AiApiService,
     private val json: Json = AiJson.instance,
 ) : ChatRepository {
+    /**
+     * Сообщения, созданные в этом процессе, не считаются «зависшими»:
+     * это защищает новую генерацию от гонки с очисткой при старте приложения.
+     */
+    private val processStartedAt: Long = System.currentTimeMillis()
+
     override fun observeChats(): Flow<List<Chat>> =
         dao.observeChats().map { chats -> chats.map { it.toDomain() } }
 
@@ -91,8 +97,8 @@ class ChatRepositoryImpl(
     }
 
     override suspend fun finalizeInterruptedStreams() {
-        dao.deleteEmptyIncompleteMessages()
-        dao.completeIncompleteMessages()
+        dao.deleteEmptyIncompleteMessages(processStartedAt)
+        dao.completeIncompleteMessages(processStartedAt)
     }
 
     override fun streamCompletion(
@@ -223,4 +229,3 @@ class ChatRepositoryImpl(
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
     }
 }
-

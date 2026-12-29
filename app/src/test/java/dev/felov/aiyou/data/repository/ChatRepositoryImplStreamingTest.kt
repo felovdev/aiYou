@@ -291,8 +291,7 @@ private class FakeChatDao : ChatDao {
 
     override suspend fun deleteChat(chatId: String) = Unit
 
-    override suspend fun deleteEmptyIncompleteMessages() = Unit
+    override suspend fun deleteEmptyIncompleteMessages(cutoff: Long) = Unit
 
-    override suspend fun completeIncompleteMessages() = Unit
+    override suspend fun completeIncompleteMessages(cutoff: Long) = Unit
 }
-
