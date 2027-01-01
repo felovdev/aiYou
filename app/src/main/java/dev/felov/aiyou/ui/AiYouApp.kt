@@ -1,8 +1,10 @@
 package dev.felov.aiyou.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalUriHandler
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -25,6 +27,7 @@ fun AiYouApp(
 ) {
     val navController = rememberNavController()
     val uriHandler = LocalUriHandler.current
+    val updateState by container.appUpdateManager.state.collectAsStateWithLifecycle()
 
     NavHost(
         navController = navController,
@@ -41,6 +44,9 @@ fun AiYouApp(
                 onSelectProfile = { profileId ->
                     container.settingsRepository.setActiveProfile(profileId)
                 },
+                updateState = updateState,
+                onDownloadUpdate = container.appUpdateManager::downloadUpdate,
+                onInstallUpdate = container.appUpdateManager::installUpdate,
                 onOpenSettings = {
                     navController.navigate(ROUTE_SETTINGS) {
                         launchSingleTop = true

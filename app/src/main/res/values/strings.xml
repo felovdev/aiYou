@@ -194,4 +194,23 @@
     <string name="error_attachment_too_large">File “%1$s” exceeds the %2$d MB limit.</string>
     <string name="error_attachment_total_too_large">Total size of attachments exceeds %1$d MB.</string>
     <string name="error_attachment_read_failed">Could not read file “%1$s”.</string>
+
+    <string name="update_title">App updates</string>
+    <string name="update_check">Check for updates</string>
+    <string name="update_download">Update</string>
+    <string name="update_install">Install</string>
+    <string name="update_checking">Checking for updates…</string>
+    <string name="update_up_to_date">You have the latest version.</string>
+    <string name="update_available">Version %1$s is available.</string>
+    <string name="update_downloading">Downloading %1$s… %2$d%%</string>
+    <string name="update_ready">Version %1$s downloaded. Ready to install.</string>
+    <string name="update_permission_hint">Allow installs from aiYou in Android settings, then tap Install again.</string>
+    <string name="update_check_failed">Could not check for updates. Check your connection.</string>
+    <string name="update_download_failed">Could not download the update. Try again.</string>
+    <string name="update_no_asset">The latest release has no APK to install.</string>
+    <string name="update_hash_failed">The downloaded file failed its integrity check. Try again.</string>
+    <string name="update_disabled_debug">In-app updates work in signed release builds.</string>
+    <string name="update_banner_available">Version %1$s is available</string>
+    <string name="update_banner_downloading">Downloading update… %1$d%%</string>
+    <string name="update_banner_ready">Update %1$s is ready to install</string>
 </resources>

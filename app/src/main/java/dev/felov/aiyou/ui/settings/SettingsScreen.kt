@@ -76,6 +76,7 @@ import dev.felov.aiyou.domain.model.ThemeMode
 import dev.felov.aiyou.domain.model.ThemePalette
 import dev.felov.aiyou.ui.adaptive.SettingsContentMaxWidth
 import dev.felov.aiyou.ui.theme.seedColor
+import dev.felov.aiyou.ui.update.UpdateSettingsRow
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -87,6 +88,7 @@ fun SettingsScreen(
     modifier: Modifier = Modifier,
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val locale = LocalConfiguration.current.locales[0]
     val isDynamicColorSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
     val effectiveDynamicColor = isDynamicColorSupported && settings.dynamicColor
@@ -533,6 +535,17 @@ fun SettingsScreen(
                             )
                         }
                     }
+
+                    HorizontalDivider(
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                    )
+
+                    UpdateSettingsRow(
+                        state = updateState,
+                        onCheck = viewModel::checkForUpdates,
+                        onDownload = viewModel::downloadUpdate,
+                        onInstall = viewModel::installUpdate,
+                    )
 
                     HorizontalDivider(
                         color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),

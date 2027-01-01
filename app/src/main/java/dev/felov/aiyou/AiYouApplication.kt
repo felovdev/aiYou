@@ -20,6 +20,8 @@ class AiYouApplication : Application() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching { container.chatRepository.finalizeInterruptedStreams() }
         }
+
+        // В release-сборках тихо проверяем наличие новой версии на GitHub Releases.
+        container.appUpdateManager.checkForUpdates()
     }
 }
-

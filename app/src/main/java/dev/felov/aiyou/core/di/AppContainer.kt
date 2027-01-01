@@ -9,6 +9,7 @@ import dev.felov.aiyou.data.remote.AiApiService
 import dev.felov.aiyou.data.remote.AiJson
 import dev.felov.aiyou.data.repository.ChatRepositoryImpl
 import dev.felov.aiyou.data.repository.SettingsRepositoryImpl
+import dev.felov.aiyou.data.update.AppUpdateManager
 import dev.felov.aiyou.domain.repository.ChatRepository
 import dev.felov.aiyou.domain.repository.SettingsRepository
 import okhttp3.OkHttpClient
@@ -23,6 +24,10 @@ class AppContainer(context: Context) {
 
     val settingsRepository: SettingsRepository by lazy {
         SettingsRepositoryImpl(EncryptedSettingsStore(appContext))
+    }
+
+    val appUpdateManager: AppUpdateManager by lazy {
+        AppUpdateManager(appContext)
     }
 
     private val database: AppDatabase by lazy {

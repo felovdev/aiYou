@@ -91,6 +91,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.core.content.FileProvider
 import dev.felov.aiyou.R
 import dev.felov.aiyou.domain.model.AiSettings
+import dev.felov.aiyou.domain.model.AppUpdateState
 import dev.felov.aiyou.domain.model.ApiProfile
 import dev.felov.aiyou.domain.model.AssistantMessageStyle
 import dev.felov.aiyou.domain.model.AttachmentLimits
@@ -100,6 +101,7 @@ import dev.felov.aiyou.domain.model.ChatMessage
 import dev.felov.aiyou.domain.model.MessageRole
 import dev.felov.aiyou.ui.adaptive.ChatContentMaxWidth
 import dev.felov.aiyou.ui.adaptive.rememberAdaptiveChatLayout
+import dev.felov.aiyou.ui.update.UpdateBanner
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import java.io.File
@@ -115,6 +117,9 @@ fun ChatScreen(
     settings: AiSettings,
     onSelectProfile: (String) -> Unit,
     onOpenSettings: () -> Unit,
+    updateState: AppUpdateState,
+    onDownloadUpdate: () -> Unit,
+    onInstallUpdate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
@@ -293,6 +298,9 @@ fun ChatScreen(
                 onSwitchVersion = viewModel::switchMessageVersion,
                 onPickAttachments = pickAttachments,
                 onRemoveAttachment = viewModel::removePendingAttachment,
+                updateState = updateState,
+                onDownloadUpdate = onDownloadUpdate,
+                onInstallUpdate = onInstallUpdate,
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxHeight(),
@@ -337,6 +345,9 @@ fun ChatScreen(
                 onSwitchVersion = viewModel::switchMessageVersion,
                 onPickAttachments = pickAttachments,
                 onRemoveAttachment = viewModel::removePendingAttachment,
+                updateState = updateState,
+                onDownloadUpdate = onDownloadUpdate,
+                onInstallUpdate = onInstallUpdate,
                 modifier = Modifier.fillMaxSize(),
             )
         }
@@ -476,6 +487,9 @@ private fun ChatPane(
     onSwitchVersion: (String, Int) -> Unit,
     onPickAttachments: () -> Unit,
     onRemoveAttachment: (ChatAttachment) -> Unit,
+    updateState: AppUpdateState,
+    onDownloadUpdate: () -> Unit,
+    onInstallUpdate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var profileMenuExpanded by remember { mutableStateOf(false) }
@@ -662,12 +676,30 @@ private fun ChatPane(
                 ),
             contentAlignment = Alignment.TopCenter,
         ) {
-            Box(
+            Column(
                 modifier = Modifier
                     .widthIn(max = ChatContentMaxWidth)
                     .fillMaxWidth()
                     .fillMaxHeight(),
             ) {
+                when (updateState) {
+                    is AppUpdateState.Available,
+                    is AppUpdateState.Downloading,
+                    is AppUpdateState.ReadyToInstall,
+                    -> UpdateBanner(
+                        state = updateState,
+                        onDownload = onDownloadUpdate,
+                        onInstall = onInstallUpdate,
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+
+                    else -> Unit
+                }
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                ) {
                 when {
                     uiState.isLoadingMessages -> {
                         Box(
@@ -702,6 +734,7 @@ private fun ChatPane(
                             modifier = Modifier.fillMaxSize(),
                         )
                     }
+                }
                 }
             }
         }

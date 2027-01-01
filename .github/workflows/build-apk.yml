@@ -80,9 +80,14 @@ jobs:
           fi
           SHA256=$(sha256sum dist/aiYou.apk | awk '{print $1}')
           echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
+          VERSION_NAME=$(sed -nE 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"([^"]+)".*/\1/p' app/build.gradle.kts | head -n 1)
+          VERSION_CODE=$(sed -nE 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*([0-9]+).*/\1/p' app/build.gradle.kts | head -n 1)
+          echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
+          echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
           {
             echo "### aiYou.apk"
             echo ""
+            echo "- Версия: $VERSION_NAME (versionCode $VERSION_CODE)"
             echo "- Размер: $(du -h dist/aiYou.apk | cut -f1)"
             echo "- SHA-256: \`$SHA256\`"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -102,17 +107,22 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           BUILD_KIND: ${{ steps.apk.outputs.kind }}
           APK_SHA256: ${{ steps.apk.outputs.sha256 }}
+          VERSION_NAME: ${{ steps.apk.outputs.version_name }}
+          VERSION_CODE: ${{ steps.apk.outputs.version_code }}
           TAG: build-${{ github.run_number }}
         run: |
           set -euo pipefail
           NOTES=$(cat <<EOF
           Автоматическая сборка aiYou из коммита \`${GITHUB_SHA::7}\`.
 
+          - Версия: **${VERSION_NAME}** (versionCode ${VERSION_CODE})
           - Тип сборки: **${BUILD_KIND}**
           - SHA-256: \`${APK_SHA256}\`
           - Файл: \`aiYou.apk\`
 
           Исходный код распространяется по лицензии GPL-3.0.
+
+          <!-- aiYou:versionCode=${VERSION_CODE};versionName=${VERSION_NAME} -->
           EOF
           )
           if gh release view "$TAG" >/dev/null 2>&1; then
@@ -120,6 +130,6 @@ jobs:
           else
             gh release create "$TAG" dist/aiYou.apk \
               --target "$GITHUB_SHA" \
-              --title "aiYou · сборка ${GITHUB_RUN_NUMBER}" \
+              --title "aiYou ${VERSION_NAME} · сборка ${GITHUB_RUN_NUMBER}" \
               --notes "$NOTES"
           fi

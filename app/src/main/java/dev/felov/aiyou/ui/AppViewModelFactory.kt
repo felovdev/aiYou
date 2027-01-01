@@ -45,7 +45,10 @@ object AppViewModelFactory {
 
     fun settings(container: AppContainer): ViewModelProvider.Factory = viewModelFactory {
         initializer {
-            SettingsViewModel(container.settingsRepository)
+            SettingsViewModel(
+                repository = container.settingsRepository,
+                updateManager = container.appUpdateManager,
+            )
         }
     }
 }
