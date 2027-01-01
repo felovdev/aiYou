@@ -46,6 +46,10 @@ jobs:
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ] && [ -n "$ANDROID_KEYSTORE_PASSWORD" ] && [ -n "$ANDROID_KEY_ALIAS" ] && [ -n "$ANDROID_KEY_PASSWORD" ]; then
             printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/aiyou-release.jks"
+            if ! keytool -list -keystore "$RUNNER_TEMP/aiyou-release.jks" -storepass "$ANDROID_KEYSTORE_PASSWORD" -alias "$ANDROID_KEY_ALIAS" >/dev/null 2>&1; then
+              echo "::error::Unable to open the release keystore with the configured password and alias."
+              exit 1
+            fi
             echo "enabled=true" >> "$GITHUB_OUTPUT"
             echo "Сборка: подписанный release APK" >> "$GITHUB_STEP_SUMMARY"
           else

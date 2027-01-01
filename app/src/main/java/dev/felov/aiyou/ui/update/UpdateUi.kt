@@ -178,6 +178,8 @@ fun UpdateSettingsRow(
                     }
                 }
 
+                AppUpdateState.Disabled -> Unit
+
                 else -> {
                     TextButton(onClick = onCheck) {
                         Text(stringResource(R.string.update_check))
@@ -195,4 +197,3 @@ fun UpdateSettingsRow(
         }
     }
 }
-
