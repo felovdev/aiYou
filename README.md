@@ -475,7 +475,7 @@ Workflow: [`.github/workflows/build-apk.yml`](.github/workflows/build-apk.yml)
 Пример создания собственного keystore (Linux/macOS):
 
 ```bash
-keytool -genkeypair -v -keystore aiyou-release.jks -alias aiyou \
+keytool -genkeypair -v -keystore aiyou-release.jks -storetype JKS -alias aiyou \
   -keyalg RSA -keysize 2048 -validity 10000
 
 base64 -w0 aiyou-release.jks > aiyou-release.b64   # на macOS: base64 -i aiyou-release.jks

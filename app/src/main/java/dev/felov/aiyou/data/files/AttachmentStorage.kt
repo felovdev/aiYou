@@ -115,7 +115,9 @@ class AndroidAttachmentStorage(context: Context) : AttachmentStorage {
                     var finalFile = target
                     var finalMimeType = meta.mimeType
                     var finalSize = bytesRead
-                    if (kind == AttachmentKind.IMAGE) {
+                    if (kind == AttachmentKind.IMAGE &&
+                        meta.mimeType.lowercase() !in NON_COMPRESSIBLE_IMAGE_MIMES
+                    ) {
                         val compressed = runCatching { compressImageIfNeeded(target, id) }.getOrNull()
                         if (compressed != null) {
                             target.delete()
@@ -367,6 +369,7 @@ class AndroidAttachmentStorage(context: Context) : AttachmentStorage {
         const val MAX_IMAGE_DIMENSION = 2048
         const val JPEG_QUALITY = 85
         const val IMAGE_COMPRESS_THRESHOLD_BYTES = 1_500_000L
+        val NON_COMPRESSIBLE_IMAGE_MIMES = setOf("image/gif", "image/svg+xml")
         val GENERIC_MIME_TYPES = setOf(
             "application/octet-stream",
             "binary/octet-stream",
