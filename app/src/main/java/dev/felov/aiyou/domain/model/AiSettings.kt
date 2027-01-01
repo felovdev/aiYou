@@ -10,6 +10,9 @@ data class AiSettings(
     val paletteId: String = ThemePalette.DEFAULT.id,
     val language: AppLanguage = AppLanguage.SYSTEM,
     val autoSwitchOnLimit: Boolean = false,
+    val memoryEnabled: Boolean = false,
+    val assistantStyle: AssistantMessageStyle = AssistantMessageStyle.BUBBLE,
+    val showAssistantAvatar: Boolean = true,
 ) {
     /** Активный профиль; если id не найден, используется первый сохранённый. */
     val activeProfile: ApiProfile?

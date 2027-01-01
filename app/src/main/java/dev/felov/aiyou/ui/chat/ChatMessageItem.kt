@@ -62,6 +62,8 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.felov.aiyou.R
+import dev.felov.aiyou.domain.model.ApiProfile
+import dev.felov.aiyou.domain.model.AssistantMessageStyle
 import dev.felov.aiyou.domain.model.ChatAttachment
 import dev.felov.aiyou.domain.model.ChatMessage
 import dev.felov.aiyou.domain.model.MessageRole
@@ -72,11 +74,16 @@ import dev.felov.aiyou.ui.i18n.formatFileSize
 fun ChatMessageItem(
     message: ChatMessage,
     isLastAssistant: Boolean,
+    isLastMessage: Boolean,
     isAnyStreaming: Boolean,
+    assistantStyle: AssistantMessageStyle,
+    showAssistantAvatar: Boolean,
+    activeProfile: ApiProfile?,
     onCopy: () -> Unit,
     onRegenerate: () -> Unit,
     onStop: () -> Unit,
     onEdit: () -> Unit,
+    onRetry: () -> Unit,
     onSwitchVersion: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -84,7 +91,9 @@ fun ChatMessageItem(
         MessageRole.USER -> UserMessage(
             message = message,
             isAnyStreaming = isAnyStreaming,
+            isLastMessage = isLastMessage,
             onEdit = onEdit,
+            onRetry = onRetry,
             onSwitchVersion = onSwitchVersion,
             modifier = modifier,
         )
@@ -93,6 +102,9 @@ fun ChatMessageItem(
             message = message,
             isLastAssistant = isLastAssistant,
             isAnyStreaming = isAnyStreaming,
+            assistantStyle = assistantStyle,
+            showAssistantAvatar = showAssistantAvatar,
+            activeProfile = activeProfile,
             onCopy = onCopy,
             onRegenerate = onRegenerate,
             onStop = onStop,
@@ -106,7 +118,9 @@ fun ChatMessageItem(
 private fun UserMessage(
     message: ChatMessage,
     isAnyStreaming: Boolean,
+    isLastMessage: Boolean,
     onEdit: () -> Unit,
+    onRetry: () -> Unit,
     onSwitchVersion: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -159,6 +173,14 @@ private fun UserMessage(
                         message = message,
                         enabled = !isAnyStreaming,
                         onSwitchVersion = onSwitchVersion,
+                    )
+                }
+                if (isLastMessage && !isAnyStreaming) {
+                    MessageAction(
+                        icon = Icons.Rounded.Refresh,
+                        label = stringResource(R.string.retry),
+                        onClick = onRetry,
+                        contentColor = colors.primary,
                     )
                 }
                 if (!isAnyStreaming) {
@@ -231,13 +253,15 @@ private fun AssistantMessage(
     message: ChatMessage,
     isLastAssistant: Boolean,
     isAnyStreaming: Boolean,
+    assistantStyle: AssistantMessageStyle,
+    showAssistantAvatar: Boolean,
+    activeProfile: ApiProfile?,
     onCopy: () -> Unit,
     onRegenerate: () -> Unit,
     onStop: () -> Unit,
     onSwitchVersion: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
     val isActivelyStreaming = isAnyStreaming && message.isStreaming
     val showStop = isLastAssistant && isActivelyStreaming
     val canRegenerate = isLastAssistant && !isAnyStreaming
@@ -245,106 +269,179 @@ private fun AssistantMessage(
         message.versionCount > 1 ||
         showStop ||
         canRegenerate
+    val useBubble = assistantStyle == AssistantMessageStyle.BUBBLE
+    val showAvatar = useBubble && showAssistantAvatar
 
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.Start,
-        verticalAlignment = Alignment.Top,
-    ) {
-        Surface(
-            shape = CircleShape,
-            color = colors.primaryContainer,
-            modifier = Modifier.size(30.dp),
+    if (showAvatar) {
+        Row(
+            modifier = modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.Start,
+            verticalAlignment = Alignment.Top,
         ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_sparkle),
-                    contentDescription = null,
-                    tint = colors.primary,
-                    modifier = Modifier.size(16.dp),
+            ProviderAvatar(
+                profile = activeProfile,
+                modifier = Modifier.padding(top = 1.dp),
+            )
+            Spacer(Modifier.width(10.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                AssistantReplySurface(
+                    message = message,
+                    isActivelyStreaming = isActivelyStreaming,
+                    useBubble = true,
+                )
+                if (showActions) {
+                    AssistantActions(
+                        message = message,
+                        showStop = showStop,
+                        canRegenerate = canRegenerate,
+                        isAnyStreaming = isAnyStreaming,
+                        onCopy = onCopy,
+                        onRegenerate = onRegenerate,
+                        onStop = onStop,
+                        onSwitchVersion = onSwitchVersion,
+                    )
+                }
+            }
+        }
+    } else {
+        Column(modifier = modifier.fillMaxWidth()) {
+            AssistantReplySurface(
+                message = message,
+                isActivelyStreaming = isActivelyStreaming,
+                useBubble = useBubble,
+            )
+            if (showActions) {
+                AssistantActions(
+                    message = message,
+                    showStop = showStop,
+                    canRegenerate = canRegenerate,
+                    isAnyStreaming = isAnyStreaming,
+                    onCopy = onCopy,
+                    onRegenerate = onRegenerate,
+                    onStop = onStop,
+                    onSwitchVersion = onSwitchVersion,
                 )
             }
         }
-        Spacer(Modifier.width(10.dp))
-        Column(modifier = Modifier.weight(1f)) {
-            Surface(
-                shape = RoundedCornerShape(
-                    topStart = 6.dp,
-                    topEnd = 22.dp,
-                    bottomEnd = 22.dp,
-                    bottomStart = 22.dp,
-                ),
-                color = colors.surfaceContainerLow,
-                border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.35f)),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 12.dp),
-                ) {
-                    if (message.reasoning.isNotBlank()) {
-                        ReasoningSection(
-                            message = message,
-                            isStreaming = isActivelyStreaming,
-                        )
-                    }
-                    if (message.reasoning.isNotBlank() && message.content.isNotBlank()) {
-                        Spacer(Modifier.height(8.dp))
-                    }
-                    if (message.content.isNotBlank()) {
-                        SelectionContainer {
-                            MarkdownText(markdown = message.content)
-                        }
-                    } else if (isActivelyStreaming) {
-                        TypingIndicator()
-                    } else if (!message.isComplete) {
-                        Text(
-                            text = stringResource(R.string.response_incomplete),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
-                        )
-                    }
-                }
-            }
+    }
+}
 
-            if (showActions) {
-                FlowRow(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 2.dp),
-                    verticalArrangement = Arrangement.Center,
-                ) {
-                    if (message.versionCount > 1) {
-                        VersionSwitcher(
-                            message = message,
-                            enabled = !isAnyStreaming,
-                            onSwitchVersion = onSwitchVersion,
-                        )
-                    }
-                    if (message.content.isNotBlank()) {
-                        MessageAction(
-                            icon = Icons.Rounded.ContentCopy,
-                            label = stringResource(R.string.copy),
-                            onClick = onCopy,
-                        )
-                    }
-                    if (showStop) {
-                        MessageAction(
-                            icon = Icons.Rounded.Stop,
-                            label = stringResource(R.string.stop),
-                            onClick = onStop,
-                            contentColor = colors.error,
-                        )
-                    } else if (canRegenerate) {
-                        MessageAction(
-                            icon = Icons.Rounded.Refresh,
-                            label = stringResource(R.string.regenerate),
-                            onClick = onRegenerate,
-                        )
-                    }
-                }
+@Composable
+private fun AssistantReplySurface(
+    message: ChatMessage,
+    isActivelyStreaming: Boolean,
+    useBubble: Boolean,
+) {
+    val colors = MaterialTheme.colorScheme
+    if (useBubble) {
+        Surface(
+            shape = RoundedCornerShape(
+                topStart = 6.dp,
+                topEnd = 22.dp,
+                bottomEnd = 22.dp,
+                bottomStart = 22.dp,
+            ),
+            color = colors.surfaceContainerLow,
+            border = BorderStroke(1.dp, colors.outlineVariant.copy(alpha = 0.35f)),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            AssistantBody(
+                message = message,
+                isActivelyStreaming = isActivelyStreaming,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            )
+        }
+    } else {
+        AssistantBody(
+            message = message,
+            isActivelyStreaming = isActivelyStreaming,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 2.dp, vertical = 2.dp),
+        )
+    }
+}
+
+@Composable
+private fun AssistantBody(
+    message: ChatMessage,
+    isActivelyStreaming: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier = modifier) {
+        if (message.reasoning.isNotBlank()) {
+            ReasoningSection(
+                message = message,
+                isStreaming = isActivelyStreaming,
+            )
+        }
+        if (message.reasoning.isNotBlank() && message.content.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+        }
+        if (message.content.isNotBlank()) {
+            SelectionContainer {
+                MarkdownText(markdown = message.content)
             }
+        } else if (isActivelyStreaming) {
+            TypingIndicator()
+        } else if (!message.isComplete) {
+            Text(
+                text = stringResource(R.string.response_incomplete),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AssistantActions(
+    message: ChatMessage,
+    showStop: Boolean,
+    canRegenerate: Boolean,
+    isAnyStreaming: Boolean,
+    onCopy: () -> Unit,
+    onRegenerate: () -> Unit,
+    onStop: () -> Unit,
+    onSwitchVersion: (Int) -> Unit,
+) {
+    val colors = MaterialTheme.colorScheme
+    FlowRow(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 2.dp),
+        verticalArrangement = Arrangement.Center,
+    ) {
+        if (message.versionCount > 1) {
+            VersionSwitcher(
+                message = message,
+                enabled = !isAnyStreaming,
+                onSwitchVersion = onSwitchVersion,
+            )
+        }
+        if (message.content.isNotBlank()) {
+            MessageAction(
+                icon = Icons.Rounded.ContentCopy,
+                label = stringResource(R.string.copy),
+                onClick = onCopy,
+            )
+        }
+        if (showStop) {
+            MessageAction(
+                icon = Icons.Rounded.Stop,
+                label = stringResource(R.string.stop),
+                onClick = onStop,
+                contentColor = colors.error,
+            )
+        } else if (canRegenerate) {
+            MessageAction(
+                icon = Icons.Rounded.Refresh,
+                label = stringResource(R.string.regenerate),
+                onClick = onRegenerate,
+            )
         }
     }
 }

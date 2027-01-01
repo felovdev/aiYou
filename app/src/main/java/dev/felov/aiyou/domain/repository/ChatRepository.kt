@@ -6,6 +6,7 @@ import dev.felov.aiyou.domain.model.Chat
 import dev.felov.aiyou.domain.model.ChatAttachment
 import dev.felov.aiyou.domain.model.ChatMessage
 import dev.felov.aiyou.domain.model.CompletionEvent
+import dev.felov.aiyou.domain.model.MemoryMessage
 import dev.felov.aiyou.domain.model.SendMessageResult
 import kotlinx.coroutines.flow.Flow
 
@@ -46,6 +47,12 @@ interface ChatRepository {
     suspend fun editUserMessage(chatId: String, userMessageId: String, newText: String): String?
 
     /**
+     * Создаёт ответ-заготовку для сообщения пользователя, у которого ещё нет
+     * ответа (например, после сетевой ошибки). Используется кнопкой «Повторить».
+     */
+    suspend fun retryUserMessage(chatId: String, userMessageId: String): String?
+
+    /**
      * Переключает версию сообщения среди соседей (direction = -1/+1) и делает
      * активным последний лист выбранной ветки.
      */
@@ -75,10 +82,16 @@ interface ChatRepository {
      */
     suspend fun finalizeInterruptedStreams()
 
+    /**
+     * Возвращает сообщения активных веток всех остальных чатов для памяти ИИ.
+     * Чаты идут от новых к старым, сообщения внутри чата — в хронологическом порядке.
+     */
+    suspend fun getMemoryMessages(excludingChatId: String): List<MemoryMessage>
+
     fun streamCompletion(
         messages: List<ChatMessage>,
         profile: ApiProfile,
         settings: AiSettings,
+        memoryContext: String?,
     ): Flow<CompletionEvent>
 }
-

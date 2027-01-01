@@ -202,6 +202,56 @@ class ChatRepositoryImplTreeTest {
         assertTrue(repository.observeChats().first().none { it.id == sent.chatId })
     }
 
+    @Test
+    fun `retry creates a new answer for an unanswered user message without duplicating it`() = runBlocking {
+        val repository = repository()
+        val sent = repository.sendMessage(null, "Did not reach AI", "Retry test", emptyList())
+        repository.discardMessage(sent.assistantMessageId)
+        val userMessage = repository.getMessages(sent.chatId).single()
+
+        val retriedAssistantId = repository.retryUserMessage(sent.chatId, userMessage.id)
+        assertNotNull(retriedAssistantId)
+        retriedAssistantId!!
+
+        var path = repository.getMessages(sent.chatId)
+        assertEquals(2, path.size)
+        assertEquals(userMessage.id, path[0].id)
+        assertEquals(retriedAssistantId, path[1].id)
+        assertEquals(userMessage.id, path[1].parentId)
+        assertTrue(path[1].isStreaming)
+        assertEquals(retriedAssistantId, repository.getChat(sent.chatId)?.activeLeafId)
+
+        repository.completeMessage(retriedAssistantId, "Now it worked", "")
+        path = repository.getMessages(sent.chatId)
+        assertEquals("Did not reach AI", path[0].content)
+        assertEquals("Now it worked", path[1].content)
+        assertTrue(path[1].isComplete)
+
+        assertNull(repository.retryUserMessage(sent.chatId, "missing-message"))
+        assertNull(repository.retryUserMessage(sent.chatId, retriedAssistantId))
+    }
+
+    @Test
+    fun `memory messages include active paths of other chats only`() = runBlocking {
+        val repository = repository()
+        val first = repository.sendMessage(null, "My favorite tea is oolong", "Tea chat", emptyList())
+        repository.completeMessage(first.assistantMessageId, "Noted, oolong tea.", "")
+
+        val second = repository.sendMessage(null, "Current chat question", "Current chat", emptyList())
+        repository.completeMessage(second.assistantMessageId, "Current answer", "")
+
+        val memory = repository.getMemoryMessages(excludingChatId = second.chatId)
+        assertEquals(2, memory.size)
+        assertTrue(memory.all { it.chatId == first.chatId })
+        assertTrue(memory.all { it.chatTitle == "Tea chat" })
+        assertEquals(listOf(MessageRole.USER, MessageRole.ASSISTANT), memory.map { it.role })
+        assertEquals("My favorite tea is oolong", memory[0].content)
+        assertEquals("Noted, oolong tea.", memory[1].content)
+
+        // В памяти нет сообщений текущего чата.
+        assertTrue(repository.getMemoryMessages(excludingChatId = first.chatId).all { it.chatId == second.chatId })
+    }
+
     private fun repository(): ChatRepositoryImpl = ChatRepositoryImpl(
         dao = InMemoryChatDao(),
         api = UnusedApiService(),
@@ -255,6 +305,8 @@ private class InMemoryChatDao : ChatDao {
 
     override suspend fun getChat(chatId: String): ChatEntity? = chats.value[chatId]
 
+    override suspend fun getAllChats(): List<ChatEntity> = observeChats().first()
+
     override suspend fun getChatIdForMessage(messageId: String): String? =
         messages.value[messageId]?.chatId
 
@@ -274,6 +326,21 @@ private class InMemoryChatDao : ChatDao {
         if (message.id !in rowIds) rowIds[message.id] = nextRowId++
         messages.value = messages.value + (message.id to message)
     }
+
+    override suspend fun getAllMessagesWithAttachments(): List<MessageWithAttachments> =
+        messages.value.values
+            .sortedWith(
+                compareBy<MessageEntity> { it.createdAt }
+                    .thenBy { rowIds[it.id] ?: Long.MAX_VALUE },
+            )
+            .map { message ->
+                MessageWithAttachments(
+                    message = message,
+                    attachments = attachments.value.values
+                        .filter { it.messageId == message.id }
+                        .sortedBy { it.position },
+                )
+            }
 
     override suspend fun insertAttachments(attachments: List<AttachmentEntity>) {
         this.attachments.value = this.attachments.value + attachments.associateBy { it.id }

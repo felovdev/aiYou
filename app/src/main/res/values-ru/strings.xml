@@ -25,9 +25,19 @@
     <string name="stop_generation">Остановить генерацию</string>
     <string name="attach_files">Прикрепить файлы</string>
     <string name="remove_attachment">Убрать вложение %1$s</string>
+    <string name="attach_camera">Сделать фото</string>
+    <string name="attach_gallery">Выбрать из галереи</string>
+    <string name="attach_file">Файл</string>
+    <string name="error_camera_unavailable">Камера недоступна на этом устройстве.</string>
     <string name="attachments_adding">Добавляем файлы…</string>
     <string name="copy">Копировать</string>
     <string name="code_label">Код</string>
+    <string name="run">Запуск</string>
+    <string name="close_preview">Закрыть просмотр</string>
+    <string name="download_code">Скачать код</string>
+    <string name="file_saved">Файл сохранён</string>
+    <string name="file_save_failed">Не удалось сохранить файл</string>
+    <string name="retry">Повторить</string>
     <string name="regenerate">Заново</string>
     <string name="stop">Остановить</string>
     <string name="edit_message">Изменить сообщение</string>
@@ -40,6 +50,7 @@
     <string name="collapse_reasoning">Свернуть размышления</string>
     <string name="expand_reasoning">Показать размышления</string>
     <string name="response_incomplete">Ответ не был завершён. Нажмите «Заново», чтобы повторить.</string>
+    <string name="error_retry_failed">Не удалось повторить отправку. Попробуйте ещё раз.</string>
     <string name="open_chat_menu">Открыть меню чатов</string>
     <string name="search_chats">Поиск по чатам</string>
     <string name="clear_search">Очистить поиск</string>
@@ -97,13 +108,28 @@
     <string name="generation_section_subtitle">Системный промпт и температура применяются к новым ответам.</string>
     <string name="system_prompt_label">Системный промпт</string>
     <string name="system_prompt_placeholder">Опишите роль и стиль ассистента (необязательно)</string>
-    <string name="system_prompt_support">Задаёт роль, тон и формат ответов. Пустое поле — без системной инструкции.</string>
+    <string name="system_prompt_support">Задаёт роль, тон и формат ответов. Пустое поле — без системной инструкции. Контекст приложения aiYou добавляется автоматически.</string>
     <string name="temperature_title">Температура</string>
     <string name="temperature_low">Более точные и предсказуемые ответы</string>
     <string name="temperature_medium">Баланс точности и творчества</string>
     <string name="temperature_high">Более разнообразные и смелые ответы</string>
     <string name="temperature_precise">Точнее</string>
     <string name="temperature_creative">Креативнее</string>
+
+    <string name="memory_section_title">Память ИИ</string>
+    <string name="memory_section_subtitle">Долговременная память между чатами.</string>
+    <string name="memory_title">Помнить между чатами</string>
+    <string name="memory_summary">Если включено, aiYou добавляет в каждый запрос подходящие фрагменты других чатов (до ~8000 символов). ИИ сможет использовать факты из прошлых бесед.</string>
+
+    <string name="messages_section_title">Вид сообщений</string>
+    <string name="messages_section_subtitle">Как отображаются ответы ИИ.</string>
+    <string name="assistant_style_title">Ответы ИИ</string>
+    <string name="assistant_style_bubble">В пузыре</string>
+    <string name="assistant_style_plain">Без пузыря</string>
+    <string name="assistant_style_bubble_desc">Ответы ИИ показываются в скруглённом пузыре.</string>
+    <string name="assistant_style_plain_desc">Ответы ИИ показываются обычным текстом без пузыря и аватарки.</string>
+    <string name="assistant_avatar_title">Показывать аватарку ИИ</string>
+    <string name="assistant_avatar_summary">В режиме пузыря показывает аватарку с инициалами активного API-профиля.</string>
 
     <string name="appearance_section_title">Оформление</string>
     <string name="appearance_section_subtitle">Тема, язык и цвета Material You.</string>
@@ -132,7 +158,7 @@
     <string name="about_section_title">О приложении</string>
     <string name="about_privacy_title">Данные остаются у вас</string>
     <string name="about_privacy_text">История и настройки хранятся локально: Room и EncryptedSharedPreferences с Android Keystore. Сообщения отправляются только на выбранный вами API.</string>
-    <string name="about_version">aiYou 1.0.1</string>
+    <string name="about_version">aiYou 1.0.2</string>
     <string name="about_license">Лицензия GPL-3.0 · Исходный код открыт</string>
     <string name="about_github">GitHub</string>
     <string name="autosave_hint">Изменения сохраняются автоматически</string>
@@ -150,12 +176,12 @@
     <string name="error_http_unauthorized">Неверный API-ключ. Проверьте ключ в настройках API.</string>
     <string name="error_http_payment_required">Недостаточно средств на счёте провайдера. Проверьте баланс и лимиты.</string>
     <string name="error_http_forbidden">Доступ запрещён (403). Проверьте права API-ключа и доступ к модели.</string>
-    <string name="error_http_not_found">Эндпоинт или модель не найдены (404). Проверьте Base URL и название модели.</string>
+    <string name="error_http_not_found">Эндпоинт или модель не найдены (404). Проверьте Base URL и модель; для вложений убедитесь, что модель поддерживает их тип.</string>
     <string name="error_http_timeout">Сервер не ответил вовремя. Попробуйте ещё раз.</string>
     <string name="error_http_payload_too_large">Слишком большой запрос. Сократите сообщение или удалите часть вложений.</string>
     <string name="error_http_rate_limited">Слишком много запросов или закончилась квота (429). Подождите и повторите.</string>
     <string name="error_http_unprocessable">Провайдер не принял параметры запроса (422).</string>
-    <string name="error_http_server">Ошибка на стороне провайдера (%1$d). Попробуйте позже.</string>
+    <string name="error_http_server">Ошибка на стороне провайдера (%1$d). Попробуйте позже; если прикреплены большие файлы, уменьшите их число или размер либо выберите другую модель.</string>
     <string name="error_http_unknown">Ошибка API (%1$d).</string>
     <string name="error_network_timeout">Сервер не ответил вовремя. Проверьте подключение и повторите.</string>
     <string name="error_network_unknown_host">Не удалось найти сервер. Проверьте Base URL и подключение к интернету.</string>

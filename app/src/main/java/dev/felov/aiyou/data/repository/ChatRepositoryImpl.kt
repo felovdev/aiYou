@@ -23,11 +23,14 @@ import dev.felov.aiyou.domain.model.Chat
 import dev.felov.aiyou.domain.model.ChatAttachment
 import dev.felov.aiyou.domain.model.ChatMessage
 import dev.felov.aiyou.domain.model.CompletionEvent
+import dev.felov.aiyou.domain.model.MemoryMessage
 import dev.felov.aiyou.domain.model.MessageRole
 import dev.felov.aiyou.domain.model.SendMessageResult
 import dev.felov.aiyou.domain.repository.ChatRepository
+import dev.felov.aiyou.domain.util.AiSystemPrompt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -39,6 +42,8 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonPrimitive
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
+import okhttp3.ResponseBody
+import retrofit2.Response
 import java.io.IOException
 import java.util.Base64
 import java.util.UUID
@@ -172,6 +177,28 @@ class ChatRepositoryImpl(
         return newId
     }
 
+    override suspend fun retryUserMessage(chatId: String, userMessageId: String): String? {
+        dao.getChat(chatId) ?: return null
+        val all = loadAll(chatId)
+        val target = all.firstOrNull { it.id == userMessageId && it.role == MessageRole.USER }
+            ?: return null
+        val timestamp = maxOf(System.currentTimeMillis(), (all.maxOfOrNull { it.createdAt } ?: 0L) + 1)
+        val newId = UUID.randomUUID().toString()
+        val placeholder = ChatMessage(
+            id = newId,
+            chatId = chatId,
+            role = MessageRole.ASSISTANT,
+            content = "",
+            reasoning = "",
+            createdAt = timestamp,
+            isComplete = false,
+            parentId = target.id,
+        )
+        dao.insertMessage(placeholder.toEntity())
+        dao.updateActiveLeaf(chatId, newId, timestamp)
+        return newId
+    }
+
     override suspend fun editUserMessage(
         chatId: String,
         userMessageId: String,
@@ -301,10 +328,42 @@ class ChatRepositoryImpl(
         attachmentStorage.cleanupOrphans(usedPaths)
     }
 
+    override suspend fun getMemoryMessages(excludingChatId: String): List<MemoryMessage> {
+        val otherChats = dao.getAllChats().filter { it.id != excludingChatId }
+        if (otherChats.isEmpty()) return emptyList()
+        val grouped = dao.getAllMessagesWithAttachments().groupBy { it.message.chatId }
+        val memories = ArrayList<MemoryMessage>()
+        otherChats.forEach { chat ->
+            val all = grouped[chat.id].orEmpty().map { it.toDomain() }
+            val path = ConversationTree.activePath(all, chat.activeLeafId)
+            path.forEach messageLoop@{ message ->
+                if (!message.isComplete || !message.hasTextOrAttachments) return@messageLoop
+                val content = message.content.ifBlank {
+                    if (message.attachments.isNotEmpty()) {
+                        "[Attachments: " + message.attachments.joinToString(", ") { it.fileName } + "]"
+                    } else {
+                        ""
+                    }
+                }
+                if (content.isNotBlank()) {
+                    memories += MemoryMessage(
+                        chatId = chat.id,
+                        chatTitle = chat.title,
+                        role = message.role,
+                        content = content,
+                        createdAt = message.createdAt,
+                    )
+                }
+            }
+        }
+        return memories
+    }
+
     override fun streamCompletion(
         messages: List<ChatMessage>,
         profile: ApiProfile,
         settings: AiSettings,
+        memoryContext: String?,
     ): Flow<CompletionEvent> = flow {
         val endpoint = try {
             EndpointResolver.resolveChatCompletionsUrl(profile.baseUrl)
@@ -333,14 +392,12 @@ class ChatRepositoryImpl(
         }
 
         val requestMessages = buildList {
-            if (settings.systemPrompt.isNotBlank()) {
-                add(
-                    ChatMessageDto(
-                        role = "system",
-                        content = JsonPrimitive(settings.systemPrompt.trim()),
-                    ),
-                )
-            }
+            add(
+                ChatMessageDto(
+                    role = "system",
+                    content = JsonPrimitive(AiSystemPrompt.build(settings.systemPrompt, memoryContext)),
+                ),
+            )
             messages.filter { it.hasTextOrAttachments }.forEach { message ->
                 add(
                     ChatMessageDto(
@@ -369,17 +426,38 @@ class ChatRepositoryImpl(
             .takeIf { it.isNotEmpty() }
             ?.let { "Bearer $it" }
 
-        val response = try {
-            api.streamChatCompletion(
-                url = endpoint,
-                authorization = authorization,
-                accept = "text/event-stream",
-                body = requestBody,
-            )
-        } catch (error: IOException) {
-            currentCoroutineContext().ensureActive()
-            throw AiErrorMapper.mapNetworkError(error)
+        var transientRetries = 0
+        var receivedResponse: Response<ResponseBody>? = null
+        while (true) {
+            val attemptResponse: Response<ResponseBody>
+            try {
+                attemptResponse = api.streamChatCompletion(
+                    url = endpoint,
+                    authorization = authorization,
+                    accept = "text/event-stream",
+                    body = requestBody,
+                )
+            } catch (error: IOException) {
+                currentCoroutineContext().ensureActive()
+                if (transientRetries < MAX_TRANSIENT_RETRIES) {
+                    transientRetries++
+                    delay(TRANSIENT_RETRY_DELAY_MS)
+                    continue
+                }
+                throw AiErrorMapper.mapNetworkError(error)
+            }
+            if (attemptResponse.isSuccessful ||
+                attemptResponse.code() !in TRANSIENT_HTTP_CODES ||
+                transientRetries >= MAX_TRANSIENT_RETRIES
+            ) {
+                receivedResponse = attemptResponse
+                break
+            }
+            runCatching { attemptResponse.errorBody()?.close() }
+            transientRetries++
+            delay(TRANSIENT_RETRY_DELAY_MS)
         }
+        val response = receivedResponse ?: throw AiYouException(AiErrorType.NETWORK_GENERIC)
 
         if (!response.isSuccessful) {
             val errorBody = runCatching { response.errorBody()?.string() }.getOrNull()
@@ -479,5 +557,8 @@ class ChatRepositoryImpl(
 
     private companion object {
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
+        val TRANSIENT_HTTP_CODES = setOf(502, 503, 504)
+        const val MAX_TRANSIENT_RETRIES = 1
+        const val TRANSIENT_RETRY_DELAY_MS = 700L
     }
 }

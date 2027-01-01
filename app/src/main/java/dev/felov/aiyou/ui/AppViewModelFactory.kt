@@ -11,6 +11,7 @@ import dev.felov.aiyou.domain.usecase.ImportAttachmentsUseCase
 import dev.felov.aiyou.domain.usecase.ObserveChatsUseCase
 import dev.felov.aiyou.domain.usecase.ObserveMessagesUseCase
 import dev.felov.aiyou.domain.usecase.RegenerateResponseUseCase
+import dev.felov.aiyou.domain.usecase.RetryUserMessageUseCase
 import dev.felov.aiyou.domain.usecase.SendMessageUseCase
 import dev.felov.aiyou.domain.usecase.StreamAssistantReplyUseCase
 import dev.felov.aiyou.domain.usecase.SwitchMessageVersionUseCase
@@ -26,6 +27,7 @@ object AppViewModelFactory {
                 observeMessages = ObserveMessagesUseCase(container.chatRepository),
                 sendMessageUseCase = SendMessageUseCase(container.chatRepository),
                 regenerateResponse = RegenerateResponseUseCase(container.chatRepository),
+                retryUserMessage = RetryUserMessageUseCase(container.chatRepository),
                 editMessage = EditMessageUseCase(container.chatRepository),
                 switchMessageVersion = SwitchMessageVersionUseCase(container.chatRepository),
                 streamAssistantReply = StreamAssistantReplyUseCase(container.chatRepository),

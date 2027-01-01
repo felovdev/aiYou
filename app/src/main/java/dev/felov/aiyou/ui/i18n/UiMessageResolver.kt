@@ -34,6 +34,8 @@ class UiMessageResolver(
 
     fun editFailed(): String = resources().getString(R.string.error_edit_failed)
 
+    fun retryFailed(): String = resources().getString(R.string.error_retry_failed)
+
     private fun resources(): Resources =
         localizedResources(baseContext, settingsRepository.settings.value.language)
 
@@ -113,4 +115,3 @@ class UiMessageResolver(
         const val MEGABYTE = 1024L * 1024L
     }
 }
-

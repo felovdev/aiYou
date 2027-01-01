@@ -53,6 +53,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -70,6 +71,7 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.felov.aiyou.R
 import dev.felov.aiyou.domain.model.AppLanguage
+import dev.felov.aiyou.domain.model.AssistantMessageStyle
 import dev.felov.aiyou.domain.model.ThemeMode
 import dev.felov.aiyou.domain.model.ThemePalette
 import dev.felov.aiyou.ui.adaptive.SettingsContentMaxWidth
@@ -251,6 +253,116 @@ fun SettingsScreen(
                                 text = stringResource(R.string.temperature_creative),
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                SettingsSection(
+                    title = stringResource(R.string.memory_section_title),
+                    subtitle = stringResource(R.string.memory_section_subtitle),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.memory_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                            Text(
+                                text = stringResource(R.string.memory_summary),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        Spacer(Modifier.width(10.dp))
+                        Switch(
+                            checked = settings.memoryEnabled,
+                            onCheckedChange = viewModel::setMemoryEnabled,
+                        )
+                    }
+                }
+
+                SettingsSection(
+                    title = stringResource(R.string.messages_section_title),
+                    subtitle = stringResource(R.string.messages_section_subtitle),
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Text(
+                            text = stringResource(R.string.assistant_style_title),
+                            style = MaterialTheme.typography.titleSmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            FilterChip(
+                                selected = settings.assistantStyle == AssistantMessageStyle.BUBBLE,
+                                onClick = {
+                                    viewModel.setAssistantStyle(AssistantMessageStyle.BUBBLE)
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(R.string.assistant_style_bubble),
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                            )
+                            FilterChip(
+                                selected = settings.assistantStyle == AssistantMessageStyle.PLAIN,
+                                onClick = {
+                                    viewModel.setAssistantStyle(AssistantMessageStyle.PLAIN)
+                                },
+                                label = {
+                                    Text(
+                                        text = stringResource(R.string.assistant_style_plain),
+                                        style = MaterialTheme.typography.labelLarge,
+                                    )
+                                },
+                                shape = RoundedCornerShape(12.dp),
+                            )
+                        }
+                        Text(
+                            text = stringResource(
+                                if (settings.assistantStyle == AssistantMessageStyle.BUBBLE) {
+                                    R.string.assistant_style_bubble_desc
+                                } else {
+                                    R.string.assistant_style_plain_desc
+                                },
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (settings.assistantStyle == AssistantMessageStyle.BUBBLE) {
+                        HorizontalDivider(
+                            color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.5f),
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = stringResource(R.string.assistant_avatar_title),
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Text(
+                                    text = stringResource(R.string.assistant_avatar_summary),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Switch(
+                                checked = settings.showAssistantAvatar,
+                                onCheckedChange = viewModel::setShowAssistantAvatar,
                             )
                         }
                     }

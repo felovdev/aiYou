@@ -25,9 +25,19 @@
     <string name="stop_generation">Stop generation</string>
     <string name="attach_files">Attach files</string>
     <string name="remove_attachment">Remove attachment %1$s</string>
+    <string name="attach_camera">Take photo</string>
+    <string name="attach_gallery">Choose from gallery</string>
+    <string name="attach_file">File</string>
+    <string name="error_camera_unavailable">Camera is not available on this device.</string>
     <string name="attachments_adding">Adding files…</string>
     <string name="copy">Copy</string>
     <string name="code_label">Code</string>
+    <string name="run">Run</string>
+    <string name="close_preview">Close preview</string>
+    <string name="download_code">Download code</string>
+    <string name="file_saved">File saved</string>
+    <string name="file_save_failed">Could not save file</string>
+    <string name="retry">Retry</string>
     <string name="regenerate">Regenerate</string>
     <string name="stop">Stop</string>
     <string name="edit_message">Edit message</string>
@@ -40,6 +50,7 @@
     <string name="collapse_reasoning">Collapse reasoning</string>
     <string name="expand_reasoning">Show reasoning</string>
     <string name="response_incomplete">The response was not completed. Tap “Regenerate” to try again.</string>
+    <string name="error_retry_failed">Could not resend the message. Please try again.</string>
     <string name="open_chat_menu">Open chat menu</string>
     <string name="search_chats">Search chats</string>
     <string name="clear_search">Clear search</string>
@@ -97,13 +108,28 @@
     <string name="generation_section_subtitle">System prompt and temperature apply to new responses.</string>
     <string name="system_prompt_label">System prompt</string>
     <string name="system_prompt_placeholder">Describe the assistant’s role and style (optional)</string>
-    <string name="system_prompt_support">Sets the assistant’s role, tone and response format. Leave empty for no system instruction.</string>
+    <string name="system_prompt_support">Sets the assistant’s role, tone and response format. Leave empty for no system instruction. The aiYou app context prompt is always added automatically.</string>
     <string name="temperature_title">Temperature</string>
     <string name="temperature_low">More precise and predictable answers</string>
     <string name="temperature_medium">Balance of precision and creativity</string>
     <string name="temperature_high">More varied and creative answers</string>
     <string name="temperature_precise">Precise</string>
     <string name="temperature_creative">Creative</string>
+
+    <string name="memory_section_title">AI memory</string>
+    <string name="memory_section_subtitle">Long-term memory across chats.</string>
+    <string name="memory_title">Remember between chats</string>
+    <string name="memory_summary">When enabled, aiYou adds relevant excerpts from your other chats to each request (up to about 8000 characters). The AI can then use facts from past conversations.</string>
+
+    <string name="messages_section_title">Message appearance</string>
+    <string name="messages_section_subtitle">How AI replies are displayed.</string>
+    <string name="assistant_style_title">AI replies</string>
+    <string name="assistant_style_bubble">In a bubble</string>
+    <string name="assistant_style_plain">Without a bubble</string>
+    <string name="assistant_style_bubble_desc">AI replies appear in a rounded bubble.</string>
+    <string name="assistant_style_plain_desc">AI replies appear as plain text without a bubble or avatar.</string>
+    <string name="assistant_avatar_title">Show AI avatar</string>
+    <string name="assistant_avatar_summary">In bubble mode, shows an avatar with the active API profile’s initials.</string>
 
     <string name="appearance_section_title">Appearance</string>
     <string name="appearance_section_subtitle">Theme, language and Material You colors.</string>
@@ -132,7 +158,7 @@
     <string name="about_section_title">About</string>
     <string name="about_privacy_title">Your data stays with you</string>
     <string name="about_privacy_text">History and settings are stored locally in Room and EncryptedSharedPreferences with Android Keystore. Messages go only to the API you choose.</string>
-    <string name="about_version">aiYou 1.0.1</string>
+    <string name="about_version">aiYou 1.0.2</string>
     <string name="about_license">GPL-3.0 license · Open source</string>
     <string name="about_github">GitHub</string>
     <string name="autosave_hint">Changes are saved automatically</string>
@@ -150,12 +176,12 @@
     <string name="error_http_unauthorized">Invalid API key. Check the key in your API settings.</string>
     <string name="error_http_payment_required">Insufficient funds on the provider account. Check your balance and limits.</string>
     <string name="error_http_forbidden">Access denied (403). Check the API key permissions and model access.</string>
-    <string name="error_http_not_found">Endpoint or model not found (404). Check Base URL and model ID.</string>
+    <string name="error_http_not_found">Endpoint or model not found (404). Check Base URL and model ID; for attachments, make sure the model supports their types.</string>
     <string name="error_http_timeout">The server did not respond in time. Please try again.</string>
     <string name="error_http_payload_too_large">Request is too large. Shorten the message or remove some attachments.</string>
     <string name="error_http_rate_limited">Too many requests or quota exceeded (429). Please wait and try again.</string>
     <string name="error_http_unprocessable">The provider rejected the request parameters (422).</string>
-    <string name="error_http_server">Provider error (%1$d). Please try again later.</string>
+    <string name="error_http_server">Provider error (%1$d). Try again later; if you attached large files, try fewer or smaller files, or another model.</string>
     <string name="error_http_unknown">API error (%1$d).</string>
     <string name="error_network_timeout">The server did not respond in time. Check your connection and retry.</string>
     <string name="error_network_unknown_host">Could not find the server. Check Base URL and your internet connection.</string>

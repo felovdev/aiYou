@@ -1,6 +1,10 @@
 package dev.felov.aiyou.data.files
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Matrix
+import android.media.ExifInterface
 import android.net.Uri
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
@@ -13,8 +17,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.util.UUID
+import kotlin.math.max
+import kotlin.math.roundToInt
 
 interface AttachmentStorage {
     suspend fun importAttachments(uris: List<String>): List<ChatAttachment>
@@ -104,14 +111,28 @@ class AndroidAttachmentStorage(context: Context) : AttachmentStorage {
                         )
                     }
 
-                    totalBytes += bytesRead
+                    val kind = kindFor(meta.mimeType)
+                    var finalFile = target
+                    var finalMimeType = meta.mimeType
+                    var finalSize = bytesRead
+                    if (kind == AttachmentKind.IMAGE) {
+                        val compressed = runCatching { compressImageIfNeeded(target, id) }.getOrNull()
+                        if (compressed != null) {
+                            target.delete()
+                            finalFile = compressed
+                            finalMimeType = "image/jpeg"
+                            finalSize = compressed.length()
+                            currentFile = compressed
+                        }
+                    }
+                    totalBytes += finalSize
                     imported += ChatAttachment(
                         id = id,
                         fileName = meta.name,
-                        mimeType = meta.mimeType,
-                        sizeBytes = bytesRead,
-                        kind = kindFor(meta.mimeType),
-                        localPath = target.absolutePath,
+                        mimeType = finalMimeType,
+                        sizeBytes = finalSize,
+                        kind = kind,
+                        localPath = finalFile.absolutePath,
                     )
                     currentFile = null
                 }
@@ -195,9 +216,10 @@ class AndroidAttachmentStorage(context: Context) : AttachmentStorage {
             ?: uri.lastPathSegment?.substringAfterLast('/')?.takeIf { it.isNotBlank() }
             ?: "file"
         val name = sanitizeName(rawName)
-        val mimeType = resolver.getType(uri)
-            ?.takeIf { it.isNotBlank() }
-            ?: mimeTypeFromName(name)
+        val resolvedMime = resolver.getType(uri)
+            ?.lowercase()
+            ?.takeIf { it.isNotBlank() && it !in GENERIC_MIME_TYPES && !it.contains('*') }
+        val mimeType = resolvedMime ?: mimeTypeFromName(name)
         return SourceMetadata(name = name, mimeType = mimeType)
     }
 
@@ -228,15 +250,111 @@ class AndroidAttachmentStorage(context: Context) : AttachmentStorage {
     private fun mimeTypeFromName(name: String): String {
         val extension = name.substringAfterLast('.', "").lowercase()
         if (extension.isEmpty()) return "application/octet-stream"
-        return MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
+        return MEDIA_MIME_BY_EXTENSION[extension]
+            ?: MimeTypeMap.getSingleton().getMimeTypeFromExtension(extension)
             ?: "application/octet-stream"
     }
 
     private fun kindFor(mimeType: String): AttachmentKind = when {
-        mimeType.startsWith("image/") -> AttachmentKind.IMAGE
-        mimeType.startsWith("audio/") -> AttachmentKind.AUDIO
-        mimeType.startsWith("video/") -> AttachmentKind.VIDEO
+        mimeType.lowercase().startsWith("image/") -> AttachmentKind.IMAGE
+        mimeType.lowercase().startsWith("audio/") -> AttachmentKind.AUDIO
+        mimeType.lowercase().startsWith("video/") -> AttachmentKind.VIDEO
         else -> AttachmentKind.FILE
+    }
+
+    /**
+     * Большие изображения (например, с камеры) пережимаются в JPEG до 2048 px
+     * по длинной стороне. Это уменьшает base64-тело запроса и снижает риск
+     * ошибок 413/503 у провайдеров. Маленькие картинки и GIF/SVG не трогаем.
+     */
+    private fun compressImageIfNeeded(source: File, id: String): File? {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(source.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        if (bounds.outWidth <= MAX_IMAGE_DIMENSION &&
+            bounds.outHeight <= MAX_IMAGE_DIMENSION &&
+            source.length() <= IMAGE_COMPRESS_THRESHOLD_BYTES
+        ) {
+            return null
+        }
+
+        val options = BitmapFactory.Options().apply {
+            inSampleSize = sampleSize(bounds.outWidth, bounds.outHeight)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        var bitmap = BitmapFactory.decodeFile(source.absolutePath, options) ?: return null
+        bitmap = applyExifOrientation(bitmap, source)
+        bitmap = scaleDown(bitmap, MAX_IMAGE_DIMENSION)
+
+        val output = File(source.parentFile, "$id.jpg")
+        val saved = runCatching {
+            FileOutputStream(output).use { stream ->
+                bitmap.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, stream)
+            }
+        }.getOrDefault(false)
+        bitmap.recycle()
+        if (!saved || !output.isFile || output.length() <= 0L || output.length() >= source.length()) {
+            output.delete()
+            return null
+        }
+        return output
+    }
+
+    private fun sampleSize(width: Int, height: Int): Int {
+        var sample = 1
+        while (max(width, height) / (sample * 2) >= MAX_IMAGE_DIMENSION) {
+            sample *= 2
+        }
+        return sample
+    }
+
+    private fun applyExifOrientation(bitmap: Bitmap, source: File): Bitmap {
+        val orientation = runCatching {
+            ExifInterface(source.absolutePath).getAttributeInt(
+                ExifInterface.TAG_ORIENTATION,
+                ExifInterface.ORIENTATION_NORMAL,
+            )
+        }.getOrDefault(ExifInterface.ORIENTATION_NORMAL)
+
+        val matrix = Matrix()
+        when (orientation) {
+            ExifInterface.ORIENTATION_FLIP_HORIZONTAL -> matrix.setScale(-1f, 1f)
+            ExifInterface.ORIENTATION_ROTATE_180 -> matrix.setRotate(180f)
+            ExifInterface.ORIENTATION_FLIP_VERTICAL -> {
+                matrix.setRotate(180f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_TRANSPOSE -> {
+                matrix.setRotate(90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_90 -> matrix.setRotate(90f)
+            ExifInterface.ORIENTATION_TRANSVERSE -> {
+                matrix.setRotate(-90f)
+                matrix.postScale(-1f, 1f)
+            }
+            ExifInterface.ORIENTATION_ROTATE_270 -> matrix.setRotate(-90f)
+            else -> return bitmap
+        }
+
+        val transformed = runCatching {
+            Bitmap.createBitmap(bitmap, 0, 0, bitmap.width, bitmap.height, matrix, true)
+        }.getOrNull() ?: return bitmap
+        if (transformed !== bitmap) bitmap.recycle()
+        return transformed
+    }
+
+    private fun scaleDown(bitmap: Bitmap, maxDimension: Int): Bitmap {
+        val longest = max(bitmap.width, bitmap.height)
+        if (longest <= maxDimension) return bitmap
+        val scale = maxDimension.toFloat() / longest.toFloat()
+        val targetWidth = max(1, (bitmap.width * scale).roundToInt())
+        val targetHeight = max(1, (bitmap.height * scale).roundToInt())
+        val scaled = runCatching {
+            Bitmap.createScaledBitmap(bitmap, targetWidth, targetHeight, true)
+        }.getOrNull() ?: return bitmap
+        if (scaled !== bitmap) bitmap.recycle()
+        return scaled
     }
 
     private data class SourceMetadata(
@@ -246,5 +364,40 @@ class AndroidAttachmentStorage(context: Context) : AttachmentStorage {
 
     private companion object {
         const val DIRECTORY_NAME = "attachments"
+        const val MAX_IMAGE_DIMENSION = 2048
+        const val JPEG_QUALITY = 85
+        const val IMAGE_COMPRESS_THRESHOLD_BYTES = 1_500_000L
+        val GENERIC_MIME_TYPES = setOf(
+            "application/octet-stream",
+            "binary/octet-stream",
+            "application/unknown",
+            "*/*",
+        )
+        val MEDIA_MIME_BY_EXTENSION = mapOf(
+            "jpg" to "image/jpeg",
+            "jpeg" to "image/jpeg",
+            "png" to "image/png",
+            "gif" to "image/gif",
+            "webp" to "image/webp",
+            "bmp" to "image/bmp",
+            "heic" to "image/heic",
+            "heif" to "image/heif",
+            "svg" to "image/svg+xml",
+            "mp3" to "audio/mpeg",
+            "wav" to "audio/wav",
+            "m4a" to "audio/mp4",
+            "aac" to "audio/aac",
+            "ogg" to "audio/ogg",
+            "oga" to "audio/ogg",
+            "opus" to "audio/ogg",
+            "flac" to "audio/flac",
+            "mp4" to "video/mp4",
+            "m4v" to "video/mp4",
+            "mov" to "video/quicktime",
+            "webm" to "video/webm",
+            "mkv" to "video/x-matroska",
+            "3gp" to "video/3gpp",
+            "pdf" to "application/pdf",
+        )
     }
 }

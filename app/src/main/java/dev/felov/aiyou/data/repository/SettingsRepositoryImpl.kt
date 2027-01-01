@@ -4,6 +4,7 @@ import dev.felov.aiyou.data.prefs.SettingsStore
 import dev.felov.aiyou.domain.model.AiSettings
 import dev.felov.aiyou.domain.model.ApiProfile
 import dev.felov.aiyou.domain.model.AppLanguage
+import dev.felov.aiyou.domain.model.AssistantMessageStyle
 import dev.felov.aiyou.domain.model.ThemeMode
 import dev.felov.aiyou.domain.model.ThemePalette
 import dev.felov.aiyou.domain.repository.SettingsRepository
@@ -116,6 +117,21 @@ class SettingsRepositoryImpl(
         _settings.value = _settings.value.copy(language = language)
     }
 
+    override fun setMemoryEnabled(enabled: Boolean) {
+        store.putBoolean(KEY_MEMORY_ENABLED, enabled)
+        _settings.value = _settings.value.copy(memoryEnabled = enabled)
+    }
+
+    override fun setAssistantStyle(style: AssistantMessageStyle) {
+        store.putString(KEY_ASSISTANT_STYLE, style.name)
+        _settings.value = _settings.value.copy(assistantStyle = style)
+    }
+
+    override fun setShowAssistantAvatar(show: Boolean) {
+        store.putBoolean(KEY_SHOW_ASSISTANT_AVATAR, show)
+        _settings.value = _settings.value.copy(showAssistantAvatar = show)
+    }
+
     private fun readSettings(): AiSettings {
         var profiles = decodeProfiles(store.getString(KEY_PROFILES, ""))
         var storedActiveId = store.getString(KEY_ACTIVE_PROFILE_ID, "")
@@ -142,6 +158,12 @@ class SettingsRepositoryImpl(
         val palette = ThemePalette.fromId(
             store.getString(KEY_PALETTE_ID, ThemePalette.DEFAULT.id),
         )
+        val storedAssistantStyle = store.getString(
+            KEY_ASSISTANT_STYLE,
+            AssistantMessageStyle.BUBBLE.name,
+        )
+        val assistantStyle = runCatching { AssistantMessageStyle.valueOf(storedAssistantStyle) }
+            .getOrDefault(AssistantMessageStyle.BUBBLE)
 
         return AiSettings(
             profiles = profiles,
@@ -156,6 +178,9 @@ class SettingsRepositoryImpl(
             paletteId = palette.id,
             language = language,
             autoSwitchOnLimit = store.getBoolean(KEY_AUTO_SWITCH_ON_LIMIT, false),
+            memoryEnabled = store.getBoolean(KEY_MEMORY_ENABLED, false),
+            assistantStyle = assistantStyle,
+            showAssistantAvatar = store.getBoolean(KEY_SHOW_ASSISTANT_AVATAR, true),
         )
     }
 
@@ -226,6 +251,9 @@ class SettingsRepositoryImpl(
         const val KEY_PALETTE_ID = "palette_id"
         const val KEY_LANGUAGE = "language"
         const val KEY_AUTO_SWITCH_ON_LIMIT = "auto_switch_on_limit"
+        const val KEY_MEMORY_ENABLED = "memory_enabled"
+        const val KEY_ASSISTANT_STYLE = "assistant_style"
+        const val KEY_SHOW_ASSISTANT_AVATAR = "show_assistant_avatar"
         const val LEGACY_KEY_BASE_URL = "base_url"
         const val LEGACY_KEY_MODEL = "model"
         const val LEGACY_DEFAULT_BASE_URL = "https://api.deepseek.com/v1"

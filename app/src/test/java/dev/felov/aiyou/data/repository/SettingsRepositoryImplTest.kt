@@ -4,6 +4,7 @@ import dev.felov.aiyou.data.prefs.SettingsStore
 import dev.felov.aiyou.domain.model.AiSettings
 import dev.felov.aiyou.domain.model.ApiProfile
 import dev.felov.aiyou.domain.model.AppLanguage
+import dev.felov.aiyou.domain.model.AssistantMessageStyle
 import dev.felov.aiyou.domain.model.ThemeMode
 import dev.felov.aiyou.domain.model.ThemePalette
 import org.junit.Assert.assertEquals
@@ -30,6 +31,9 @@ class SettingsRepositoryImplTest {
         assertEquals(AppLanguage.SYSTEM, settings.language)
         assertTrue(settings.dynamicColor)
         assertFalse(settings.autoSwitchOnLimit)
+        assertFalse(settings.memoryEnabled)
+        assertEquals(AssistantMessageStyle.BUBBLE, settings.assistantStyle)
+        assertTrue(settings.showAssistantAvatar)
     }
 
     @Test
@@ -192,6 +196,25 @@ class SettingsRepositoryImplTest {
         val restored = SettingsRepositoryImpl(legacyStore).settings.value
         assertEquals(profile.id, restored.profiles.single().id)
         assertEquals("old-secret", restored.profiles.single().apiKey)
+    }
+
+    @Test
+    fun `memory and message appearance persist`() {
+        repository.setMemoryEnabled(true)
+        repository.setAssistantStyle(AssistantMessageStyle.PLAIN)
+        repository.setShowAssistantAvatar(false)
+
+        val restored = SettingsRepositoryImpl(store).settings.value
+        assertTrue(restored.memoryEnabled)
+        assertEquals(AssistantMessageStyle.PLAIN, restored.assistantStyle)
+        assertFalse(restored.showAssistantAvatar)
+
+        repository.setAssistantStyle(AssistantMessageStyle.BUBBLE)
+        repository.setShowAssistantAvatar(true)
+        val second = SettingsRepositoryImpl(store).settings.value
+        assertEquals(AssistantMessageStyle.BUBBLE, second.assistantStyle)
+        assertTrue(second.showAssistantAvatar)
+        assertTrue(second.memoryEnabled)
     }
 
     private fun profile(

@@ -26,6 +26,9 @@ interface ChatDao {
     @Query("SELECT * FROM chats WHERE id = :chatId LIMIT 1")
     suspend fun getChat(chatId: String): ChatEntity?
 
+    @Query("SELECT * FROM chats ORDER BY updatedAt DESC, createdAt DESC")
+    suspend fun getAllChats(): List<ChatEntity>
+
     @Query("SELECT chatId FROM messages WHERE id = :messageId LIMIT 1")
     suspend fun getChatIdForMessage(messageId: String): String?
 
@@ -43,6 +46,10 @@ interface ChatDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMessage(message: MessageEntity)
+
+    @Transaction
+    @Query("SELECT * FROM messages ORDER BY createdAt ASC, rowid ASC")
+    suspend fun getAllMessagesWithAttachments(): List<MessageWithAttachments>
 
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun insertAttachments(attachments: List<AttachmentEntity>)

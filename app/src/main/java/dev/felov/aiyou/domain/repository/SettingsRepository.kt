@@ -3,6 +3,7 @@ package dev.felov.aiyou.domain.repository
 import dev.felov.aiyou.domain.model.AiSettings
 import dev.felov.aiyou.domain.model.ApiProfile
 import dev.felov.aiyou.domain.model.AppLanguage
+import dev.felov.aiyou.domain.model.AssistantMessageStyle
 import dev.felov.aiyou.domain.model.ThemeMode
 import kotlinx.coroutines.flow.StateFlow
 
@@ -33,5 +34,10 @@ interface SettingsRepository {
     fun setDynamicColor(enabled: Boolean)
 
     fun setLanguage(language: AppLanguage)
-}
 
+    fun setMemoryEnabled(enabled: Boolean)
+
+    fun setAssistantStyle(style: AssistantMessageStyle)
+
+    fun setShowAssistantAvatar(show: Boolean)
+}

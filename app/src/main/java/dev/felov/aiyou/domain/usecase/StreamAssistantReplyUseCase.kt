@@ -3,7 +3,9 @@ package dev.felov.aiyou.domain.usecase
 import dev.felov.aiyou.domain.model.AiSettings
 import dev.felov.aiyou.domain.model.ApiProfile
 import dev.felov.aiyou.domain.model.CompletionEvent
+import dev.felov.aiyou.domain.model.MessageRole
 import dev.felov.aiyou.domain.repository.ChatRepository
+import dev.felov.aiyou.domain.util.MemoryContextBuilder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 
@@ -19,9 +21,25 @@ class StreamAssistantReplyUseCase(
         profile: ApiProfile,
         settings: AiSettings,
     ): Flow<CompletionEvent> = flow {
-        val history = chatRepository.getMessages(chatId)
-            .filter { it.isComplete && it.hasTextOrAttachments }
-        chatRepository.streamCompletion(history, profile, settings).collect { event ->
+        val path = chatRepository.getMessages(chatId)
+        val history = path.filter { it.isComplete && it.hasTextOrAttachments }
+        val memoryContext = if (settings.memoryEnabled) {
+            val lastUserMessage = path.lastOrNull {
+                it.role == MessageRole.USER && it.isComplete
+            }
+            val query = lastUserMessage?.let { message ->
+                message.content.ifBlank {
+                    message.attachments.joinToString(" ") { it.fileName }
+                }
+            }.orEmpty()
+            MemoryContextBuilder.build(
+                memories = chatRepository.getMemoryMessages(excludingChatId = chatId),
+                query = query,
+            )
+        } else {
+            null
+        }
+        chatRepository.streamCompletion(history, profile, settings, memoryContext).collect { event ->
             emit(event)
         }
     }
@@ -38,4 +56,3 @@ class StreamAssistantReplyUseCase(
         chatRepository.discardMessage(messageId)
     }
 }
-

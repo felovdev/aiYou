@@ -20,6 +20,7 @@ import dev.felov.aiyou.domain.usecase.ImportAttachmentsUseCase
 import dev.felov.aiyou.domain.usecase.ObserveChatsUseCase
 import dev.felov.aiyou.domain.usecase.ObserveMessagesUseCase
 import dev.felov.aiyou.domain.usecase.RegenerateResponseUseCase
+import dev.felov.aiyou.domain.usecase.RetryUserMessageUseCase
 import dev.felov.aiyou.domain.usecase.SendMessageUseCase
 import dev.felov.aiyou.domain.usecase.StreamAssistantReplyUseCase
 import dev.felov.aiyou.domain.usecase.SwitchMessageVersionUseCase
@@ -72,6 +73,7 @@ class ChatViewModel(
     private val observeMessages: ObserveMessagesUseCase,
     private val sendMessageUseCase: SendMessageUseCase,
     private val regenerateResponse: RegenerateResponseUseCase,
+    private val retryUserMessage: RetryUserMessageUseCase,
     private val editMessage: EditMessageUseCase,
     private val switchMessageVersion: SwitchMessageVersionUseCase,
     private val streamAssistantReply: StreamAssistantReplyUseCase,
@@ -249,6 +251,39 @@ class ChatViewModel(
                     val newId = regenerateResponse(initialChatId, assistantMessageId)
                     if (newId == null) {
                         _uiState.update { it.copy(errorMessage = messageResolver.regenerateFailed()) }
+                    } else {
+                        startStreaming(initialChatId, newId)
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (error: Exception) {
+                    _uiState.update { it.copy(errorMessage = messageResolver.resolve(error)) }
+                }
+            }
+        }
+    }
+
+    /**
+     * Повторная отправка вопроса, на который ИИ не ответил (например, из-за
+     * сетевой ошибки или 503). Сам вопрос не дублируется.
+     */
+    fun retryMessage(userMessageId: String) {
+        if (_uiState.value.isStreaming) return
+        val initialChatId = _uiState.value.activeChatId ?: return
+        if (settingsRepository.settings.value.activeProfile == null) {
+            _uiState.update { it.copy(errorMessage = messageResolver.profileMissing()) }
+            return
+        }
+
+        viewModelScope.launch {
+            conversationMutex.withLock {
+                if (_uiState.value.isStreaming) return@withLock
+                if (_uiState.value.activeChatId != initialChatId) return@withLock
+                stopGenerationAndJoin()
+                try {
+                    val newId = retryUserMessage.invoke(initialChatId, userMessageId)
+                    if (newId == null) {
+                        _uiState.update { it.copy(errorMessage = messageResolver.retryFailed()) }
                     } else {
                         startStreaming(initialChatId, newId)
                     }

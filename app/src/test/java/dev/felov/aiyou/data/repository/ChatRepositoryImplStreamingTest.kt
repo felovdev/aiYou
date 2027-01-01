@@ -90,6 +90,7 @@ class ChatRepositoryImplStreamingTest {
                 messages = listOf(userMessage("Привет")),
                 profile = profile(),
                 settings = settings(systemPrompt = "System prompt"),
+                memoryContext = null,
             ).toList()
         }
 
@@ -119,13 +120,17 @@ class ChatRepositoryImplStreamingTest {
         val messages = body.getValue("messages").jsonArray
         assertEquals(2, messages.size)
         assertEquals("system", messages[0].jsonObject.getValue("role").jsonPrimitive.content)
-        assertEquals("System prompt", messages[0].jsonObject.getValue("content").jsonPrimitive.content)
+        val systemContent = messages[0].jsonObject.getValue("content").jsonPrimitive.content
+        assertTrue(systemContent.startsWith("You are aiYou"))
+        assertTrue(systemContent.contains("aiYou Android app"))
+        assertTrue(systemContent.contains("[User-defined system prompt]"))
+        assertTrue(systemContent.contains("System prompt"))
         assertEquals("user", messages[1].jsonObject.getValue("role").jsonPrimitive.content)
         assertEquals(JsonPrimitive("Привет"), messages[1].jsonObject.getValue("content"))
     }
 
     @Test
-    fun `empty system prompt is not sent`() {
+    fun `app context system prompt is always sent while empty user prompt is omitted`() {
         enqueueSse("data: [DONE]", "")
 
         runBlocking {
@@ -133,6 +138,7 @@ class ChatRepositoryImplStreamingTest {
                 messages = listOf(userMessage("Hi")),
                 profile = profile(),
                 settings = settings(systemPrompt = ""),
+                memoryContext = null,
             ).toList()
         }
 
@@ -142,8 +148,13 @@ class ChatRepositoryImplStreamingTest {
             .parseToJsonElement(request!!.body.readUtf8())
             .jsonObject.getValue("messages")
             .jsonArray
-        assertEquals(1, messages.size)
-        assertEquals("user", messages[0].jsonObject.getValue("role").jsonPrimitive.content)
+        assertEquals(2, messages.size)
+        assertEquals("system", messages[0].jsonObject.getValue("role").jsonPrimitive.content)
+        val systemContent = messages[0].jsonObject.getValue("content").jsonPrimitive.content
+        assertTrue(systemContent.startsWith("You are aiYou"))
+        assertFalse(systemContent.contains("[User-defined system prompt]"))
+        assertEquals("user", messages[1].jsonObject.getValue("role").jsonPrimitive.content)
+        assertEquals(JsonPrimitive("Hi"), messages[1].jsonObject.getValue("content"))
     }
 
     @Test
@@ -180,6 +191,7 @@ class ChatRepositoryImplStreamingTest {
                 history,
                 profile(),
                 settings(systemPrompt = ""),
+                memoryContext = null,
             ).toList()
         }
 
@@ -198,13 +210,14 @@ class ChatRepositoryImplStreamingTest {
             .parseToJsonElement(request!!.body.readUtf8())
             .jsonObject.getValue("messages")
             .jsonArray
-        assertEquals(3, messages.size)
-        val assistant = messages[1].jsonObject
+        assertEquals(4, messages.size)
+        assertEquals("system", messages[0].jsonObject.getValue("role").jsonPrimitive.content)
+        val assistant = messages[2].jsonObject
         assertEquals("assistant", assistant.getValue("role").jsonPrimitive.content)
         assertEquals("Первый ответ", assistant.getValue("content").jsonPrimitive.content)
         assertFalse(assistant.containsKey("reasoning_content"))
         assertFalse(assistant.containsKey("reasoning"))
-        assertEquals("Второй вопрос", messages[2].jsonObject.getValue("content").jsonPrimitive.content)
+        assertEquals("Второй вопрос", messages[3].jsonObject.getValue("content").jsonPrimitive.content)
     }
 
     @Test
@@ -216,6 +229,7 @@ class ChatRepositoryImplStreamingTest {
                 messages = listOf(userMessage("Hi")),
                 profile = profile().copy(apiKey = ""),
                 settings = settings(systemPrompt = ""),
+                memoryContext = null,
             ).toList()
         }
 
@@ -240,6 +254,7 @@ class ChatRepositoryImplStreamingTest {
                     messages = listOf(userMessage("Hi")),
                     profile = profile(),
                     settings = settings(systemPrompt = ""),
+                    memoryContext = null,
                 ).toList()
             }.exceptionOrNull()
         }
@@ -266,6 +281,7 @@ class ChatRepositoryImplStreamingTest {
                     messages = listOf(userMessage("Hi")),
                     profile = profile(),
                     settings = settings(systemPrompt = ""),
+                    memoryContext = null,
                 ).toList()
             }.exceptionOrNull()
         }
@@ -284,6 +300,7 @@ class ChatRepositoryImplStreamingTest {
                     messages = listOf(userMessage("Hi")),
                     profile = profile().copy(model = "  "),
                     settings = settings(),
+                    memoryContext = null,
                 ).toList()
             }.exceptionOrNull()
         }
@@ -296,6 +313,7 @@ class ChatRepositoryImplStreamingTest {
                     messages = listOf(userMessage("Hi")),
                     profile = profile().copy(baseUrl = "not a url"),
                     settings = settings(),
+                    memoryContext = null,
                 ).toList()
             }.exceptionOrNull()
         }
@@ -308,6 +326,7 @@ class ChatRepositoryImplStreamingTest {
                     messages = listOf(userMessage("Hi")),
                     profile = profile().copy(baseUrl = ""),
                     settings = settings(),
+                    memoryContext = null,
                 ).toList()
             }.exceptionOrNull()
         }
@@ -370,6 +389,7 @@ class ChatRepositoryImplStreamingTest {
                     messages = listOf(userMessage("Look at these").copy(attachments = attachments)),
                     profile = profile(),
                     settings = settings(systemPrompt = ""),
+                    memoryContext = null,
                 ).toList()
             }
             assertEquals(listOf(CompletionEvent.Done()), events)
@@ -380,8 +400,9 @@ class ChatRepositoryImplStreamingTest {
                 .parseToJsonElement(request!!.body.readUtf8())
                 .jsonObject.getValue("messages")
                 .jsonArray
-            assertEquals(1, messages.size)
-            val content = messages[0].jsonObject.getValue("content")
+            assertEquals(2, messages.size)
+            assertEquals("system", messages[0].jsonObject.getValue("role").jsonPrimitive.content)
+            val content = messages[1].jsonObject.getValue("content")
             assertTrue(content is JsonArray)
             val parts = content as JsonArray
             assertEquals(5, parts.size)
@@ -425,6 +446,84 @@ class ChatRepositoryImplStreamingTest {
         } finally {
             directory.deleteRecursively()
         }
+    }
+
+    @Test
+    fun `memory context is injected into the system prompt`() {
+        enqueueSse("data: [DONE]", "")
+
+        runBlocking {
+            repository().streamCompletion(
+                messages = listOf(userMessage("Hi")),
+                profile = profile(),
+                settings = settings(systemPrompt = ""),
+                memoryContext = "[Long-term memory test sentinel]",
+            ).toList()
+        }
+
+        val request = server.takeRequest(5, TimeUnit.SECONDS)
+        assertNotNull(request)
+        val messages = AiJson.instance
+            .parseToJsonElement(request!!.body.readUtf8())
+            .jsonObject.getValue("messages")
+            .jsonArray
+        assertEquals(2, messages.size)
+        val systemContent = messages[0].jsonObject.getValue("content").jsonPrimitive.content
+        assertTrue(systemContent.startsWith("You are aiYou"))
+        assertTrue(systemContent.contains("Long-term memory test sentinel"))
+        assertFalse(systemContent.contains("[User-defined system prompt]"))
+    }
+
+    @Test
+    fun `transient 503 is retried once before streaming`() {
+        server.enqueue(
+            MockResponse()
+                .setResponseCode(503)
+                .setHeader("Content-Type", "text/plain")
+                .setBody("upstream temporarily unavailable"),
+        )
+        enqueueSse("data: [DONE]", "")
+
+        val events = runBlocking {
+            repository().streamCompletion(
+                messages = listOf(userMessage("Hi")),
+                profile = profile(),
+                settings = settings(systemPrompt = ""),
+                memoryContext = null,
+            ).toList()
+        }
+
+        assertEquals(listOf(CompletionEvent.Done()), events)
+        assertEquals(2, server.requestCount)
+    }
+
+    @Test
+    fun `persistent 503 is reported after the retry`() {
+        repeat(2) {
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(503)
+                    .setHeader("Content-Type", "text/plain")
+                    .setBody("upstream still unavailable"),
+            )
+        }
+
+        val thrown = runBlocking {
+            runCatching {
+                repository().streamCompletion(
+                    messages = listOf(userMessage("Hi")),
+                    profile = profile(),
+                    settings = settings(systemPrompt = ""),
+                    memoryContext = null,
+                ).toList()
+            }.exceptionOrNull()
+        }
+
+        assertTrue(thrown is AiYouException)
+        val error = thrown as AiYouException
+        assertEquals(AiErrorType.HTTP_SERVER_ERROR, error.type)
+        assertEquals(503, error.statusCode)
+        assertEquals(2, server.requestCount)
     }
 
     private fun enqueueSse(vararg lines: String) {
@@ -495,6 +594,8 @@ private class FakeChatDao : ChatDao {
 
     override suspend fun getChat(chatId: String): ChatEntity? = null
 
+    override suspend fun getAllChats(): List<ChatEntity> = emptyList()
+
     override suspend fun getChatIdForMessage(messageId: String): String? = null
 
     override suspend fun insertChat(chat: ChatEntity) = Unit
@@ -504,6 +605,8 @@ private class FakeChatDao : ChatDao {
     override suspend fun updateActiveLeaf(chatId: String, activeLeafId: String?, updatedAt: Long) = Unit
 
     override suspend fun insertMessage(message: MessageEntity) = Unit
+
+    override suspend fun getAllMessagesWithAttachments(): List<MessageWithAttachments> = emptyList()
 
     override suspend fun insertAttachments(attachments: List<AttachmentEntity>) = Unit
 
